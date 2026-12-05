@@ -1,0 +1,201 @@
+prompt,task
+Écris une fonction Python qui inverse une liste,code
+Corrige ce bug dans mon code JavaScript,code
+Pourquoi ma requête SQL renvoie des doublons ?,code
+Crée une API REST avec Flask,code
+Comment trier un dictionnaire par valeur en Python ?,code
+Génère un script bash qui sauvegarde un dossier,code
+Mon programme Java lance une NullPointerException,code
+Ajoute des tests unitaires à cette classe,code
+Fais une page HTML avec un formulaire de contact,code
+Optimise cette boucle trop lente,code
+Explique cette erreur : index out of range,code
+Écris une expression régulière pour valider un email,code
+Convertis ce code C++ en Python,code
+Comment centrer un div en CSS ?,code
+Implémente un tri fusion,code
+Crée un composant React pour un bouton,code
+Comment annuler le dernier commit git ?,code
+Écris un Dockerfile pour mon application Node,code
+"J'ai une erreur de compilation, aide-moi",code
+Refactorise cette fonction pour la rendre lisible,code
+Write a Python function that removes duplicates,code
+Fix this bug in my React component,code
+How do I join two tables in SQL?,code
+Build a REST endpoint with Express,code
+My script crashes with a segmentation fault,code
+Write unit tests for this method,code
+Create a bash script to rename files,code
+Why is my for loop not working?,code
+Convert this Java class to Kotlin,code
+Write a regex to match phone numbers,code
+How to read a CSV file with pandas?,code
+Implement binary search in C,code
+Debug this async await error,code
+Generate a SQL query for monthly sales,code
+Add pagination to my API,code
+How do I merge a git branch?,code
+Write a Dockerfile for a Flask app,code
+Refactor this code to use classes,code
+TypeError cannot read property of undefined,code
+Make an HTML table sortable with JavaScript,code
+Résous l'équation x² - 5x + 6 = 0,maths
+Calcule l'intégrale de x sin(x),maths
+Quelle est la dérivée de ln(3x² + 1) ?,maths
+Quelle est la probabilité d'obtenir deux six avec deux dés ?,maths
+Démontre que racine de 2 est irrationnel,maths
+Calcule la limite de sin(x)/x en 0,maths
+Trouve les valeurs propres de cette matrice,maths
+Combien de façons de choisir 3 personnes parmi 10 ?,maths
+Résous ce système de deux équations,maths
+Calcule la somme des 100 premiers entiers,maths
+Montre par récurrence que n(n+1) est pair,maths
+Quelle est l'aire d'un cercle de rayon 7 ?,maths
+Factorise le polynôme x³ - 8,maths
+Calcule la variance de cette série de nombres,maths
+Développe (a+b)^4,maths
+Trouve le minimum de la fonction f(x)=x²-4x,maths
+Combien font 15 % de 2400 ?,maths
+Étudie la convergence de la série 1/n²,maths
+Résous l'équation différentielle y' = 2y,maths
+Quel est le reste de 7^100 divisé par 5 ?,maths
+Solve the equation 2x + 7 = 19,maths
+Compute the integral of e^x cos(x),maths
+What is the derivative of x^x?,maths
+What is the probability of drawing two aces?,maths
+Prove that there are infinitely many primes,maths
+Find the limit as n goes to infinity of (1+1/n)^n,maths
+Calculate the determinant of a 3x3 matrix,maths
+How many permutations of the word BANANA exist?,maths
+Solve this system of linear equations,maths
+What is the sum of a geometric series?,maths
+Prove by induction that the sum of odd numbers is n squared,maths
+Find the area under the curve y = x^2,maths
+Factor x^2 - 9x + 20,maths
+Calculate the standard deviation of these values,maths
+What is 17 times 23 plus 45?,maths
+Find all integer solutions of x^2 + y^2 = 25,maths
+"Compute the gradient of f(x,y) = x^2 y",maths
+Does the series sum 1/n converge?,maths
+Solve the quadratic inequality x^2 < 4,maths
+What is the greatest common divisor of 84 and 126?,maths
+Pourquoi le ciel est-il bleu ?,raisonnement
+Explique le principe de la photosynthèse,raisonnement
+Comment fonctionne un vaccin à ARN messager ?,raisonnement
+Compare l'énergie nucléaire et l'énergie solaire,raisonnement
+Pourquoi la glace flotte-t-elle sur l'eau ?,raisonnement
+Explique la relativité restreinte simplement,raisonnement
+Quelles sont les causes de l'inflation ?,raisonnement
+Analyse les avantages et inconvénients du télétravail,raisonnement
+Que se passerait-il si la Lune disparaissait ?,raisonnement
+Explique la différence entre mitose et méiose,raisonnement
+Pourquoi les métaux conduisent-ils l'électricité ?,raisonnement
+Comment un trou noir se forme-t-il ?,raisonnement
+Quelle stratégie choisir pour lancer ma startup et pourquoi ?,raisonnement
+Explique le deuxième principe de la thermodynamique,raisonnement
+Comment l'ADN stocke-t-il l'information ?,raisonnement
+Pourquoi les saisons existent-elles ?,raisonnement
+Analyse cet argument et trouve ses failles,raisonnement
+Quelle est la différence entre un virus et une bactérie ?,raisonnement
+Explique l'effet de serre,raisonnement
+"Trois personnes mentent ou disent la vérité, qui ment ?",raisonnement
+Why do we have tides?,raisonnement
+Explain how a transistor works,raisonnement
+Compare capitalism and socialism,raisonnement
+Why does ice float on water?,raisonnement
+Explain quantum entanglement in simple terms,raisonnement
+What causes earthquakes?,raisonnement
+How does the immune system fight infections?,raisonnement
+Analyze the pros and cons of electric cars,raisonnement
+What would happen if the Earth stopped rotating?,raisonnement
+Explain the difference between RNA and DNA,raisonnement
+Why is the speed of light a limit?,raisonnement
+How do batteries store energy?,raisonnement
+Which option is better for my business and why?,raisonnement
+Explain natural selection,raisonnement
+Find the logical flaw in this argument,raisonnement
+How does a nuclear reactor work?,raisonnement
+Why do metals expand when heated?,raisonnement
+Explain osmosis,raisonnement
+"If all cats are animals, can we say all animals are cats?",raisonnement
+What is the greenhouse effect?,raisonnement
+Rédige un email pour demander un stage,redaction
+Écris une lettre de motivation,redaction
+Traduis cette phrase en anglais,redaction
+Corrige les fautes de ce paragraphe,redaction
+Écris un post LinkedIn sur mon projet,redaction
+Propose un slogan pour une marque écologique,redaction
+Écris un poème sur la mer,redaction
+Reformule ce message de façon polie,redaction
+Rédige une invitation à un anniversaire,redaction
+Donne-moi des idées de noms pour mon club,redaction
+Écris une description pour ce produit,redaction
+Prépare un discours de remerciement,redaction
+Écris un message pour annuler un rendez-vous,redaction
+Rédige une biographie courte pour mon profil,redaction
+Écris une histoire pour enfants,redaction
+Rends ce texte plus professionnel,redaction
+Écris une légende pour une photo Instagram,redaction
+Rédige un communiqué pour notre événement,redaction
+Écris un email de relance à un client,redaction
+Résume ce paragraphe en deux phrases,redaction
+Write an email asking for a day off,redaction
+Draft a cover letter for an internship,redaction
+Translate this sentence into French,redaction
+Fix the grammar in this paragraph,redaction
+Write a tweet announcing our launch,redaction
+Suggest a catchy title for my blog,redaction
+Write a birthday message for my friend,redaction
+Rephrase this to sound more friendly,redaction
+Create a product description for a water bottle,redaction
+Write a short story about a robot,redaction
+Draft a thank you note to my teacher,redaction
+Make this paragraph more concise,redaction
+Write an invitation for a team dinner,redaction
+Give me five slogan ideas,redaction
+Write a LinkedIn post about my hackathon,redaction
+Compose a polite complaint letter,redaction
+Write a speech for a graduation,redaction
+Summarize this short paragraph,redaction
+Write an Instagram caption,redaction
+Draft a follow up message to a recruiter,redaction
+Résume ce document de 80 pages,contexte_long
+"Dans le rapport ci-joint, trouve les risques principaux",contexte_long
+"Voici le contrat complet, quelles sont les clauses de résiliation ?",contexte_long
+"D'après le texte ci-dessus, que dit l'auteur au chapitre 3 ?",contexte_long
+Analyse l'ensemble de ces transcriptions de réunion,contexte_long
+Compare ces deux longs rapports annuels,contexte_long
+Parcours tout ce livre et liste les personnages,contexte_long
+"Dans cette longue conversation, retrouve ce qui a été décidé",contexte_long
+"Voici les logs complets, trouve à quel moment l'erreur apparaît",contexte_long
+Extrais toutes les dates mentionnées dans le document joint,contexte_long
+Lis ce mémoire de thèse et donne les contributions,contexte_long
+"À partir de ces 50 emails, fais la liste des actions",contexte_long
+"Dans le PDF joint, où parle-t-on du budget ?",contexte_long
+Vérifie la cohérence entre le début et la fin de ce document,contexte_long
+Synthétise les dix articles ci-dessous,contexte_long
+Quelles contradictions y a-t-il dans ce long cahier des charges ?,contexte_long
+Retrouve la définition donnée page 42,contexte_long
+Résume chaque chapitre de ce manuel,contexte_long
+"Voici toute la documentation, réponds à partir d'elle uniquement",contexte_long
+Analyse ce dossier complet et donne les points manquants,contexte_long
+Summarize this 100 page report,contexte_long
+"In the attached contract, find the termination clauses",contexte_long
+"Based on the document above, what is the main conclusion?",contexte_long
+Go through these meeting transcripts and list decisions,contexte_long
+Compare the two annual reports I pasted,contexte_long
+Read the whole book and list the characters,contexte_long
+Find where the error first appears in these full logs,contexte_long
+Extract every date mentioned in the attached file,contexte_long
+Review this thesis and list its contributions,contexte_long
+"From these 50 emails, list all action items",contexte_long
+Where in the PDF is the budget discussed?,contexte_long
+Check this long document for contradictions,contexte_long
+Synthesize the ten articles below,contexte_long
+What did we agree earlier in this long thread?,contexte_long
+Find the definition given on page 42,contexte_long
+Summarize each chapter of this manual,contexte_long
+Answer using only the documentation pasted above,contexte_long
+Analyze the entire file and list what is missing,contexte_long
+"According to section 7 of the attached policy, what is allowed?",contexte_long
+Cross reference the appendix with the main text,contexte_long
