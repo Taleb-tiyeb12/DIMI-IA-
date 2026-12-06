@@ -4,7 +4,8 @@
   var NS = window.DimiAdapters;
   if (!NS || !NS.make) return;
 
-  // "Sonnet 4.5" -> "Claude Sonnet 4.5". Labels without a model family fall back to the default.
+  // Display label: "Sonnet 4.5" -> "Claude Sonnet 4.5". Labels without a model family fall back to the default.
+  // The dataset row comes from the table in shared/sites.js; labels not in it are matched by closest name.
   function cleanModel(label) {
     var s = String(label || "").replace(/\s+/g, " ").trim();
     var m = s.match(/((?:claude\s+)?(?:opus|sonnet|haiku)[\s\d.]*)/i);

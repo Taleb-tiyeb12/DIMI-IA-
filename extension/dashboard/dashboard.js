@@ -244,8 +244,9 @@
       var d = new Date(h.ts);
       var time = d.toLocaleDateString("en-US", { weekday: "short" }) + " " +
         d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
-      var action = h.kind === "switch" ? "Switch" : h.kind === "keep" ? "Kept" : h.kind === "brief" ? "Brief" : esc(h.kind);
-      var swap = h.kind === "switch" ? esc(h.from) + " → " + esc(h.to)
+      var action = h.kind === "switch" ? "Switch" : h.kind === "switch_attempt" ? "Tried" : h.kind === "keep" ? "Kept" :
+        h.kind === "brief" ? "Brief" : esc(h.kind);
+      var swap = h.kind === "switch" || h.kind === "switch_attempt" ? esc(h.from) + " → " + esc(h.to)
         : h.kind === "keep" ? "Kept " + esc(h.from) + (h.to ? " (not " + esc(h.to) + ")" : "")
         : h.kind === "brief" ? "“Answer briefly” on " + esc(h.from)
         : esc(h.from);

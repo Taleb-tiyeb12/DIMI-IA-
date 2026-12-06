@@ -20,13 +20,6 @@
     return "GPT-5 " + s;                                          // bare mode: "Thinking", "Instant", "Auto"
   }
 
-  // Menu items are modes without the model family ("Instant", "Thinking mini"): read them as GPT-5 modes.
-  function menuLabel(label) {
-    var s = cleanModel(label);
-    if (!s || /^(gpt|o\d)/i.test(s)) return s;
-    return "GPT-5 " + s;
-  }
-
   NS.chatgpt = NS.make({
     name: "chatgpt",
     hosts: ["chatgpt.com", "chat.openai.com"],
@@ -35,8 +28,7 @@
     modelButton: ["button[data-testid='model-switcher-dropdown-button']", "[data-testid*='model-switcher'] button",
       "button[aria-label*='current model' i]", "button[aria-label^='Model selector' i]"],
     looksLikeModel: function (t) { return /chatgpt|gpt|\bo\d|instant|thinking|\bpro\b|\bauto\b/i.test(t); },
-    cleanModel: cleanModel,
-    menuLabel: menuLabel,
+    cleanModel: cleanModel, // display label; the dataset row comes from the table in shared/sites.js
     defaultModel: "GPT-5"
   });
 })();

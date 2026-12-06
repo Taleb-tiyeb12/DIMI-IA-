@@ -1,8 +1,9 @@
 // Background service worker: the only place that calls the FastAPI engine.
 // Content scripts, popup and dashboard talk to it with chrome.runtime.sendMessage({ type, ... }).
-importScripts("shared/eco.js");
+importScripts("shared/eco.js", "shared/sites.js");
 
 const E = self.DimiEco;
+const S = self.DimiSites;
 const API_TIMEOUT_MS = 6000;
 const MODELS_TTL_MS = 5 * 60 * 1000;
 const MODELS_FAIL_TTL_MS = 30 * 1000; // after a failure, don't retry /models on every prompt
@@ -118,11 +119,18 @@ async function recommend(msg) {
   const settings = await getSettings();
   const catalog = await getModels();
   const siteModel = msg.siteModel || "";
-  const exact = settings.modelOverride || E.mapSiteModel(siteModel, catalog.models) || "";
+  // The site's own table first (explicit label -> dataset row). An entry with no row (ChatGPT "Pro",
+  // Gemini "Thinking") is never approximated: the card asks the user for their model instead.
+  const entry = msg.site && msg.siteLabel ? S.lookup(msg.site, msg.siteLabel) : null;
+  const entryOk = entry && entry.model && catalog.models.indexOf(entry.model) !== -1;
+  const fuzzy = !entry || (entry.model && !entryOk);
+  const exact = settings.modelOverride || (entryOk ? entry.model : "") ||
+    (fuzzy ? E.mapSiteModel(siteModel, catalog.models) : "") || "";
   // Site model newer than the dataset: use the closest one of the same family and tier, and say so on the card.
-  const approxList = exact ? [] : E.closestModels(siteModel, catalog.models).slice(0, 4);
+  const approxList = exact || !fuzzy ? [] : E.closestModels(siteModel, catalog.models).slice(0, 4);
   let approx = approxList[0] || "";
   const currentModel = exact || approx;
+  const approxNote = !!approx || (!settings.modelOverride && entryOk && !!entry.approx);
 
   const body = { prompt: String(msg.prompt || ""), tolerance: Number(settings.tolerance) || E.DEFAULTS.tolerance };
   if (currentModel) body.current_model = currentModel;
@@ -164,8 +172,9 @@ async function recommend(msg) {
     offline,
     models: catalog.models,
     tasks: catalog.tasks,
+    lengths: catalog.lengths,
     siteModel,
-    approx: !!approx
+    approx: approxNote
   };
 }
 
@@ -191,7 +200,7 @@ async function record(msg) {
 // ---------- Switch to another provider ----------
 // The extension can't change the model inside another site's account. So for a model from another
 // provider it opens that site in a new tab and hands the prompt over; the content script on that site
-// fills the prompt box (it never sends it) and opens the model menu.
+// fills the prompt box (it never sends it), opens the model menu and records the switch.
 const HANDOFF_TTL_MS = 3 * 60 * 1000;
 let handoff = null; // { site, model, prompt, from, ts } (kept in memory and in storage.session)
 
@@ -199,7 +208,9 @@ async function openProvider(msg) {
   const p = E.providerOf(msg.model, msg.company);
   if (!p) return { ok: false, error: "Unknown provider for " + msg.model };
   if (p.site) {
-    handoff = { site: p.site, model: String(msg.model || ""), prompt: String(msg.prompt || ""), from: String(msg.from || ""), ts: Date.now() };
+    // `entry` is the history line to record once the new tab has filled the prompt (not before).
+    const entry = msg.entry && typeof msg.entry === "object" ? msg.entry : null;
+    handoff = { site: p.site, model: String(msg.model || ""), prompt: String(msg.prompt || ""), from: String(msg.from || ""), entry, ts: Date.now() };
     try { await chrome.storage.session.set({ handoff }); } catch {}
   }
   await chrome.tabs.create({ url: p.url });

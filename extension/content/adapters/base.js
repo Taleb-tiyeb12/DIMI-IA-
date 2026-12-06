@@ -2,9 +2,9 @@
 // config: {
 //   name, hosts: ["chatgpt.com"],
 //   box: [selectors], anchor: [selectors], modelButton: [selectors],   // tried in order, visible only
-//   cleanModel(label) -> string, defaultModel: "GPT-5",
-//   menuLabel(label) -> string   // optional: turns a model-menu item ("Thinking mini") into a model name
+//   cleanModel(label) -> string, defaultModel: "GPT-5"
 // }
+// Menu labels -> dataset models come from the explicit tables in shared/sites.js (keyed by `name`).
 (function () {
   "use strict";
   var NS = (window.DimiAdapters = window.DimiAdapters || {});
@@ -152,15 +152,18 @@
         return null;
       },
 
+      // Raw text of the model button ("ChatGPT 5 Thinking"), or "".
+      modelLabel: function () {
+        var btn = adapter.modelButton();
+        return btn ? clean(btn.innerText) || clean(btn.getAttribute("aria-label")) : "";
+      },
+
       // Dataset-agnostic, cleaned site label such as "GPT-5 Thinking". Falls back to defaultModel.
       detectModel: function () {
-        var btn = adapter.modelButton();
-        var label = "";
-        if (btn) label = clean(btn.innerText) || clean(btn.getAttribute("aria-label"));
+        var label = adapter.modelLabel();
         var out = label && config.cleanModel ? clean(config.cleanModel(label)) : label;
         return out || config.defaultModel || "";
       },
-
       // Opens the site's model menu. Radix menus open on pointerdown; others on click.
       openModelMenu: function () {
         var btn = adapter.modelButton();
@@ -177,27 +180,25 @@
         return true;
       },
 
-      // Opens the model menu and clicks the item that best matches `model` (a dataset name).
-      // Resolves true if an item was clicked, false if not (the menu is then left open for the user).
-      // Best effort: sites change their menus often, and models in sub-menus ("Legacy models") are not reached.
+      // Opens the model menu and clicks the ONE item that the site's table maps to `model` (a dataset name).
+      // Resolves { clicked, reason, label }: reason is "ok", "missing" (model not in the table), "absent"
+      // (item not in the menu), "tie" (several items match) or "no_button". When nothing is clicked the menu
+      // is left open and `label` names the item to choose ("" if the table has none).
+      // Models in sub-menus ("Legacy models", "More models") are not reached.
       selectModel: function (model) {
-        var score = window.DimiEco && window.DimiEco.labelScore;
-        if (!model || !score || !adapter.openModelMenu()) return Promise.resolve(false);
+        var S = window.DimiSites;
+        var label = S ? S.menuLabelFor(adapter.name, model) : "";
+        function out(clicked, reason) { return { clicked: clicked, reason: reason, label: label }; }
+        if (!model || !S) return Promise.resolve(out(false, "missing"));
+        if (!adapter.openModelMenu()) return Promise.resolve(out(false, "no_button"));
+        if (!S.entriesFor(adapter.name, model).length) return Promise.resolve(out(false, "missing"));
         var tries = 0;
         function look() {
-          var best = null, bestScore = 2; // same "confident match" threshold as mapSiteModel
-          var items = document.querySelectorAll(MENU_ITEMS);
-          for (var i = 0; i < items.length; i++) {
-            if (!isVisible(items[i])) continue;
-            var label = clean(String(items[i].innerText || "").split("\n")[0]);
-            if (!label) continue;
-            var name = (config.menuLabel && clean(config.menuLabel(label))) ||
-              (config.cleanModel && clean(config.cleanModel(label))) || label;
-            var sc = score(name, model);
-            if (sc > bestScore) { bestScore = sc; best = items[i]; }
-          }
-          if (best) { pressLikeMouse(best); return true; }
-          if (++tries >= 8) return false;
+          var items = Array.prototype.filter.call(document.querySelectorAll(MENU_ITEMS), isVisible);
+          var labels = items.map(function (it) { return clean(String(it.innerText || "").split("\n")[0]); });
+          var pick = S.pickMenuItem(adapter.name, model, labels);
+          if (pick.reason === "ok") { pressLikeMouse(items[pick.index]); return out(true, "ok"); }
+          if (pick.reason === "tie" || ++tries >= 8) return out(false, pick.reason);
           return wait(250).then(look); // the menu can take a moment to render
         }
         return wait(200).then(look);

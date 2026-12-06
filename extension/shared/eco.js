@@ -12,7 +12,7 @@
 
   // Task names accepted by the engine API (anything else is refused with a 422 error).
   var TASKS = ["code", "maths", "raisonnement", "redaction", "contexte_long"];
-  var LENGTHS = ["short", "medium", "long"];
+  var LENGTHS = ["Short", "Medium", "Long"]; // API spelling (the mock lowercases)
   var TASK_LABELS = {
     code: "Code", coding: "Code", programming: "Code",
     redaction: "Writing", "rédaction": "Writing", writing: "Writing",
@@ -541,7 +541,7 @@
     var prompt = String(request.prompt || "");
     var guess = guessTask(prompt);
     var task = request.task || guess.task;
-    var length = request.length || guessLength(prompt);
+    var length = String(request.length || guessLength(prompt)).toLowerCase();
     var tolerance = num(request.tolerance) || DEFAULTS.tolerance;
     var lf = LENGTH_FACTOR[length] || 1;
     var base = {

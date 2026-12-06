@@ -180,6 +180,7 @@
       setLoading(false);
       setBadge(null);
       state.task = null;       // a new prompt starts with auto-detected task
+      state.length = null;     // ...and auto-detected answer length
       if (!text && state.open) closeCard(); // prompt sent or cleared
       return;
     }
@@ -187,11 +188,12 @@
   }
 
   function currentKey() {
-    return { text: adapter.readText(), model: adapter.detectModel(), task: state.task };
+    return { text: adapter.readText(), model: adapter.detectModel(), task: state.task, length: state.length };
   }
 
   function sameKey(a, b) {
-    return !!a && !!b && a.text === b.text && a.model === b.model && (a.task || null) === (b.task || null);
+    return !!a && !!b && a.text === b.text && a.model === b.model && (a.task || null) === (b.task || null) &&
+      (a.length || null) === (b.length || null);
   }
 
   async function analyse(silent) {
@@ -205,17 +207,23 @@
     setLoading(true);
     if (state.open) renderCard();
 
-    var msg = { type: "recommend", prompt: key.text, siteModel: key.model };
+    var msg = { type: "recommend", prompt: key.text, siteModel: key.model, site: adapter.name, siteLabel: adapter.modelLabel() };
     if (key.task) msg.task = key.task;
+    if (key.length) msg.length = key.length;
     var res = await send(msg);
     if (dead || id !== state.reqId) return; // stale
 
     setLoading(false);
     state.pending = null;
-    state.result = { text: key.text, model: key.model, task: key.task, res: res };
+    state.result = { text: key.text, model: key.model, task: key.task, length: key.length, res: res };
     state.mainModel = null;
     state.showMore = false;
     var view = res && res.ok ? res.view : null;
+    if (view && view.suggestions) {
+      // Models the user can actually choose come first (order kept within each group).
+      view.suggestions = view.suggestions.filter(function (s) { return reach(s).choosable; })
+        .concat(view.suggestions.filter(function (s) { return !reach(s).choosable; }));
+    }
     setBadge(view && view.reference ? view.reference.grade : null);
     if (state.open) renderCard();
   }
@@ -276,6 +284,23 @@
       '<span class="chip-caret" aria-hidden="true">▾</span></label>';
   }
 
+  // The answer length changes the numbers a lot (a model can be greener for short answers only),
+  // so show the length the engine guessed and let the user correct it.
+  function lengthRow(view, res) {
+    var lengths = (res && res.lengths && res.lengths.length ? res.lengths : E.LENGTHS).slice();
+    var cur = String(view.length || "");
+    var match = lengths.filter(function (l) { return l.toLowerCase() === cur.toLowerCase(); })[0];
+    if (cur && !match) { lengths.unshift(cur); match = cur; }
+    var opts = lengths.map(function (l) {
+      return '<option value="' + esc(l) + '"' + (l === match ? " selected" : "") + ">" +
+        esc(l.charAt(0).toUpperCase() + l.slice(1).toLowerCase()) + "</option>";
+    }).join("");
+    return '<div class="length-row"><span class="muted small">Expected answer</span>' +
+      '<label class="chip chip-task" title="Change the expected answer length">' +
+      '<select data-action="length" aria-label="Expected answer length">' + opts + "</select>" +
+      '<span class="chip-caret" aria-hidden="true">▾</span></label></div>';
+  }
+
   function header(view, res) {
     var grade = view && view.reference && view.reference.grade;
     return '<header class="card-head">' +
@@ -284,7 +309,7 @@
       (grade
         ? '<div class="eco"><span class="eco-label">Eco grade</span><span class="eco-circle ' + gradeClass(grade) + '">' + esc(grade) + "</span></div>"
         : "") +
-      "</header>";
+      "</header>" + (view && view.status !== "error" ? lengthRow(view, res) : "");
   }
 
   function footer(res) {
@@ -421,9 +446,10 @@
       tile("Water", s.savings.water, refAbs.waterMl, sAbs.waterMl, E.fmtWater) +
       "</div></div>";
 
-    if (conf || s.why) {
+    var why = whyText(s, v);
+    if (conf || why) {
       html += '<div class="why">' + (conf ? '<span class="why-conf">' + esc(conf) + "</span>" : "") +
-        (s.why ? "<span>" + esc(s.why) + "</span>" : "") + "</div>";
+        (why ? "<span>" + esc(why) + "</span>" : "") + "</div>";
     }
 
     if (others.length) {
@@ -433,7 +459,8 @@
         html += '<ul class="more">' + others.map(function (o) {
           var up = o.savings.energy !== null && o.savings.energy < 0;
           return '<li><button type="button" class="more-row" data-action="pick" data-model="' + esc(o.model) + '">' +
-            '<span class="more-name">' + esc(o.model) + "</span>" +
+            '<span class="more-name">' + esc(o.model) +
+            (reach(o).choosable ? "" : '<span class="more-na">Not selectable on ' + esc(reach(o).where) + "</span>") + "</span>" +
             (o.grade ? '<span class="chip-grade ' + gradeClass(o.grade) + '">' + esc(o.grade) + "</span>" : "") +
             '<span class="more-pct' + (up ? " is-up" : "") + '">' + esc(E.fmtPct(o.savings.energy)) + " energy</span>" +
             "</button></li>";
@@ -442,12 +469,17 @@
     }
 
     html += briefTip(v);
-    var other = otherProvider(s);
+    var r = reach(s), other = r.other;
     html += '<div class="actions">' +
-      '<button type="button" class="btn btn-fill" data-action="switch">' +
-      (other ? "Open in " + esc(other.label) : "Switch model") + "</button>" +
+      (r.choosable
+        ? '<button type="button" class="btn btn-fill" data-action="switch">' +
+          (other ? "Open in " + esc(other.label) : "Switch model") + "</button>"
+        : "") +
       '<button type="button" class="btn btn-outline" data-action="keep">Keep mine</button></div>';
-    if (other) {
+    if (!r.choosable) {
+      html += '<p class="muted small switch-note">' + esc(s.model) + " is not selectable on " + esc(r.where) +
+        ": it's in the data, but the site's model menu doesn't offer it. It shows how much a lighter model could save.</p>";
+    } else if (other) {
       html += '<p class="muted small switch-note">' + esc(s.model) + " is not on " + esc(siteLabel()) + ". Dimi opens " +
         esc(other.label) + " in a new tab with your prompt" +
         (other.site ? " already in the box. Check the model there, then press Send." : " copied. Paste it there (Ctrl+V) and choose " + esc(s.model) + ".") +
@@ -461,6 +493,16 @@
     if (!res || !res.approx || !res.siteModel) return "";
     return '<p class="muted small detected-note">Detected “' + esc(res.siteModel) + "”, not in the data yet: Dimi uses the closest model. " +
       "Pick another one in <strong>My model</strong> (Dimi popup) if it's wrong.</p>";
+  }
+
+  // The engine explains in French ("maths : score 85 contre 73, énergie -82 %"): rewrite it in English.
+  function whyText(s, v) {
+    var m = String(s.why || "").match(/score\s+([\d.]+)\s+contre\s+([\d.]+)/i);
+    if (m) {
+      return "Scores " + m[1] + " vs " + m[2] + " for your model on " + String(v.taskLabel || "this task").toLowerCase() +
+        (s.savings.energy !== null ? ", with " + Math.round(s.savings.energy) + "% less energy." : ".");
+    }
+    return looksFrench(s.why) ? "" : s.why;
   }
 
   function renderOptimal(v, res) {
@@ -480,7 +522,8 @@
     return header(v, res) + detectedNote(res) +
       '<div class="section happy"><span class="happy-icon" aria-hidden="true">🌿</span>' +
       '<p class="msg-title">You\'re already on a green choice 🌿</p>' +
-      '<p class="muted small">' + esc(model + " is the greenest model that keeps the quality this task needs.") + "</p></div>" +
+      '<p class="muted small">' + esc(model + " is the greenest model that keeps the quality this task needs" +
+        (v.length ? " for a " + String(v.length).toLowerCase() + " answer" : "") + ". Expecting a shorter answer? Change it above.") + "</p></div>" +
       briefTip(v) +
       '<div class="actions"><button type="button" class="btn btn-outline" data-action="close">Great, keep it</button></div>' +
       footer(res);
@@ -538,39 +581,60 @@
     };
   }
 
+  // A switch that couldn't be confirmed: kept in the history, but it saves nothing.
+  function attemptOf(entry) {
+    return Object.assign({}, entry, { kind: "switch_attempt", energyPct: null, co2Pct: null, waterPct: null,
+      energyWh: 0, co2g: 0, waterMl: 0 });
+  }
+
+  // Toast after a menu pick, saying exactly what happened.
+  function pickMessage(pick, model) {
+    var item = pick.label ? "“" + pick.label + "”" : "“" + model + "”";
+    if (pick.clicked) return "Selected " + item + (pick.label ? " (" + model + ")" : "") + ". Check it before sending 🌿";
+    if (pick.reason === "no_button") return "Couldn't find the model menu. Choose " + item + " yourself 🌿";
+    return "Opened the model menu. Choose " + item + " 🌿";
+  }
+
   function onSwitch() {
     var res = currentRes();
     if (!res) return;
     var v = res.view, s = mainSuggestion(v);
     if (!s) return;
+    var r = reach(s);
+    if (!r.choosable) return;
     var entry = baseEntry("switch", v, s);
     var saving = E.absoluteSaving(v, s);
     entry.energyWh = saving.energyWh;
     entry.co2g = saving.co2g;
     entry.waterMl = saving.waterMl;
     entry.estimated = saving.estimated;
-    var other = otherProvider(s);
+    var other = r.other;
     entry.toProvider = other ? other.key : E.siteProvider(adapter.name);
-    send({ type: "record", entry: entry });
     closeCard();
 
     if (other) {
       // Another provider: the extension can't change the model in that account, so it opens the site
       // with the prompt. The clipboard copy is a backup in case the prompt box can't be filled there.
+      // A site with Dimi on it records the switch once its prompt box is filled; any other site can't
+      // confirm anything, so only the attempt is recorded.
       var prompt = adapter.readText();
       copyText(prompt);
-      send({ type: "openProvider", model: s.model, company: s.company, prompt: prompt, from: siteLabel() }).then(function (r) {
-        if (!r || !r.ok) showToast("Couldn't open " + other.label + ". Your prompt is copied: open it yourself and paste it (Ctrl+V).", 7000);
+      var msg = { type: "openProvider", model: s.model, company: s.company, prompt: prompt, from: siteLabel() };
+      if (other.site) msg.entry = entry;
+      send(msg).then(function (resp) {
+        if (!resp || !resp.ok) {
+          send({ type: "record", entry: attemptOf(entry) });
+          showToast("Couldn't open " + other.label + ". Your prompt is copied: open it yourself and paste it (Ctrl+V).", 7000);
+        } else if (!other.site) send({ type: "record", entry: attemptOf(entry) });
       });
       return;
     }
 
-    // Same provider: try to click the model in the site's own menu.
-    adapter.selectModel(s.model).then(function (done) {
+    // Same provider: click the model in the site's own menu. Savings count only if the click happened.
+    adapter.selectModel(s.model).then(function (pick) {
       if (dead) return;
-      showToast(done
-        ? "Switched to a menu item matching “" + s.model + "”. Check it before sending 🌿"
-        : "Pick “" + s.model + "” in the model menu 🌿", 6000);
+      send({ type: "record", entry: pick.clicked ? entry : attemptOf(entry) });
+      showToast(pickMessage(pick, s.model), 6000);
     });
   }
 
@@ -578,11 +642,19 @@
   var SITE_LABELS = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini" };
   function siteLabel() { return SITE_LABELS[adapter.name] || adapter.name; }
 
-  // The suggestion's provider when it is NOT the site we're on, else null.
-  function otherProvider(s) {
+  // Where a suggestion can be used:
+  // { choosable, other (its provider when it is NOT this site, else null), where (site name for the note) }.
+  // Choosable = the provider's own chat site lets the user pick that exact model (shared/sites.js).
+  function reach(s) {
     var p = s && E.providerOf(s.model, s.company);
-    if (!p) return null;
-    return p.key === E.siteProvider(adapter.name) ? null : p;
+    var S = self.DimiSites;
+    if (!p) return { choosable: false, other: null, where: "a chat site" };
+    var here = p.key === E.siteProvider(adapter.name);
+    return {
+      choosable: !!S && S.choosable(p.key, s.model),
+      other: here ? null : p,
+      where: here ? siteLabel() : p.label
+    };
   }
 
   function copyText(text) {
@@ -599,10 +671,13 @@
     if (dead) return;
     var filled = false;
     if (adapter.findBox() && !adapter.readText()) filled = adapter.replaceText(h.prompt); // never overwrite what's there
-    var picked = await adapter.selectModel(h.model);
+    var pick = await adapter.selectModel(h.model);
     if (dead) return;
+    // The switch counts only once the prompt is really here.
+    if (h.entry) send({ type: "record", entry: filled ? h.entry : attemptOf(h.entry) });
+    var item = "“" + (pick.label || h.model) + "”";
     showToast((filled ? "Your prompt from " + h.from + " is ready. " : "Your prompt is copied: paste it with Ctrl+V. ") +
-      (picked ? "Check the model is “" + h.model + "”, then press Send." : "Pick “" + h.model + "” in the model menu, then press Send."), 9000);
+      (pick.clicked ? "Selected " + item + ". Check it, then press Send." : "Choose " + item + " in the model menu, then press Send."), 9000);
   }
 
   function onKeep() {
@@ -672,6 +747,7 @@
     var t = e.target;
     var action = t.getAttribute && t.getAttribute("data-action");
     if (action === "task") { state.task = t.value || null; analyse(false); }
+    else if (action === "length") { state.length = t.value || null; analyse(false); }
     else if (action === "model") onPickModel(t.value);
   });
 
