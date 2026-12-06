@@ -19,7 +19,8 @@
     hosts: ["claude.ai"],
     box: ["div.ProseMirror[contenteditable='true']", "fieldset [contenteditable='true']"],
     anchor: ["fieldset"],
-    modelButton: ["button[data-testid='model-selector-dropdown']"],
+    modelButton: ["button[data-testid='model-selector-dropdown']", "[data-testid*='model-selector'] button",
+      "button[aria-label*='model' i][aria-haspopup]"],
     cleanModel: cleanModel,
     defaultModel: "Claude Sonnet 4.5"
   });

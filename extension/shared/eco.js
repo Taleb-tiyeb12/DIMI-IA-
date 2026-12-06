@@ -10,7 +10,8 @@
   var EQUIV = { phoneChargeWh: 15, ledHourWh: 10, carGPerKm: 120, glassMl: 250 };
   var PROJECTION = { users: 1000000, promptsPerDay: 15, days: 365 };
 
-  var TASKS = ["code", "redaction", "raisonnement", "math", "resume", "general"];
+  // Task names accepted by the engine API (anything else is refused with a 422 error).
+  var TASKS = ["code", "maths", "raisonnement", "redaction", "contexte_long"];
   var LENGTHS = ["short", "medium", "long"];
   var TASK_LABELS = {
     code: "Code", coding: "Code", programming: "Code",
@@ -18,7 +19,8 @@
     raisonnement: "Reasoning", reasoning: "Reasoning",
     math: "Math", maths: "Math", mathematics: "Math",
     resume: "Summary", "résumé": "Summary", summary: "Summary", summarization: "Summary", summarisation: "Summary",
-    general: "General", "général": "General", other: "General"
+    general: "General", "général": "General", other: "General",
+    contexte_long: "Long context", "contexte long": "Long context", long_context: "Long context"
   };
 
   // Default dataset-style model list (used when GET /models is unavailable, and by the mock).
@@ -70,8 +72,7 @@
   function toPct(v) {
     var n = num(v);
     if (n === null) return null;
-    var explicitPct = typeof v === "string" && v.indexOf("%") >= 0;
-    if (!explicitPct && Math.abs(n) <= 1) n = n * 100;
+    // The API already sends percentages (0.4 means 0.4 %), so never multiply by 100.
     return Math.round(n * 10) / 10;
   }
 
@@ -145,7 +146,7 @@
     var savings = {
       energy: toPct(pick(sv, ["energy", "energy_pct", "energyPct", "energy_saving", "energy_percent", "kwh"])
         ?? pick(s, ["energy_saving", "energySaving", "energy_pct", "energy_saving_pct"])),
-      co2: toPct(pick(sv, ["co2", "co2_pct", "co2Pct", "carbon", "co2_saving", "co2_percent", "gco2", "emissions"])
+      co2: toPct(pick(sv, ["co2", "co2_pct", "co2Pct", "carbon_pct", "carbon", "co2_saving", "co2_percent", "gco2", "emissions"])
         ?? pick(s, ["co2_saving", "co2Saving", "co2_pct", "carbon_saving"])),
       water: toPct(pick(sv, ["water", "water_pct", "waterPct", "water_saving", "water_percent"])
         ?? pick(s, ["water_saving", "waterSaving", "water_pct"]))
@@ -179,7 +180,7 @@
     }
     if (qr !== null) qr = round(qr, 3);
 
-    var conf = pick(s, ["confidence", "conf", "certainty"]);
+    var conf = pick(s, ["confidence", "conf", "certainty"]) ?? pick(sv, ["confidence"]); // the API puts it in savings
     if (typeof conf === "string" && num(conf) === null) conf = conf.trim().toLowerCase();
     else { conf = num(conf); if (conf !== null && conf > 1) conf = conf / 100; }
 
@@ -190,7 +191,9 @@
       qualityRatio: qr,
       confidence: conf === undefined ? null : conf,
       why: String(pick(s, ["why", "reason", "explanation", "rationale"]) || ""),
-      grade: cleanGrade(pick(s, ["grade", "eco_grade", "ecoGrade"]))
+      grade: cleanGrade(pick(s, ["grade", "eco_grade", "ecoGrade"])),
+      company: String(pick(s, ["company", "provider", "vendor"]) || ""),
+      sameCompany: typeof s.same_company === "boolean" ? s.same_company : null
     };
   }
 
@@ -366,6 +369,8 @@
   // ---------- Site label → dataset model ----------
   var FAMILIES = { gpt: 1, claude: 1, gemini: 1, llama: 1, mistral: 1, grok: 1, deepseek: 1, qwen: 1 };
   var EFFORT = { high: 1, medium: 1, low: 1, minimal: 1, thinking: 1, reasoning: 1 };
+  var HOSTING = { vertex: 1, ai: 1, studio: 1, aug: 1, may: 1, nov: 1 }; // dataset suffixes, not part of the model name
+  var TIERS = { opus: 1, sonnet: 1, haiku: 1 }; // "Claude Opus 4.5" must never match a Haiku or Sonnet
   var ALIASES = { sonnet: ["claude"], opus: ["claude"], haiku: ["claude"], flash: ["gemini"], bard: ["gemini"] };
 
   function tokens(s) {
@@ -386,6 +391,7 @@
 
   function matchScore(label, cand) {
     for (var f in FAMILIES) if (label[f] && !cand[f]) return -Infinity;
+    for (var tr in TIERS) if (label[tr] && !cand[tr]) return -Infinity;
     var s = 0;
     Object.keys(label).forEach(function (t) {
       if (EFFORT[t]) return;
@@ -393,7 +399,7 @@
       if (cand[t]) s += digit ? 3 : FAMILIES[t] ? 2 : 1;
       else if (digit) s -= 2;
     });
-    Object.keys(cand).forEach(function (t) { if (!label[t] && !EFFORT[t]) s -= 0.6; });
+    Object.keys(cand).forEach(function (t) { if (!label[t] && !EFFORT[t] && !HOSTING[t]) s -= 0.6; });
     if (isThinking(label)) { if (isThinking(cand)) s += 1.5; }
     else {
       if (cand.medium) s += 0.4;
@@ -417,14 +423,85 @@
     return best;
   }
 
+  // Fallback when the site shows a model newer than the dataset ("GPT-5.2 Thinking", "Claude Opus 4.5",
+  // "Gemini 3 Pro"): same family and tier, version ignored, newest version preferred. Null if no family.
+  // Same, as a list from closest to furthest (used to retry when the closest has no score for the task).
+  function closestModels(siteLabel, datasetModels) {
+    if (!siteLabel) return [];
+    var models = Array.isArray(datasetModels) && datasetModels.length ? datasetModels : DEFAULT_MODELS;
+    var label = tokens(siteLabel), noDigits = {};
+    var hasFamily = Object.keys(FAMILIES).some(function (f) { return label[f]; });
+    if (!hasFamily) return [];
+    Object.keys(label).forEach(function (t) { if (!/\d/.test(t)) noDigits[t] = 1; });
+    function version(m) {
+      var v = 0;
+      Object.keys(tokens(m)).forEach(function (t) { var n = parseFloat(t); if (isFinite(n) && n > v) v = n; });
+      return v;
+    }
+    return models
+      .map(function (m) { return { m: m, sc: matchScore(noDigits, tokens(m)), v: version(m) }; })
+      .filter(function (x) { return x.sc > 1; })
+      .sort(function (a, b) { return Math.abs(b.sc - a.sc) > 1e-9 ? b.sc - a.sc : b.v - a.v; })
+      .map(function (x) { return x.m; });
+  }
+
+  function closestModel(siteLabel, datasetModels) {
+    return closestModels(siteLabel, datasetModels)[0] || null;
+  }
+
+  // Score of a site menu label ("Opus 4.5") against a dataset model ("Claude 4.1 Opus"). Above 2 = confident.
+  function labelScore(siteLabel, model) {
+    return matchScore(tokens(siteLabel), tokens(model));
+  }
+
+  // ---------- Providers (where a model can be used) ----------
+  // site: the adapter name when Dimi runs on that site (so it can fill the prompt there).
+  var PROVIDERS = {
+    openai: { label: "ChatGPT", url: "https://chatgpt.com/", site: "chatgpt" },
+    anthropic: { label: "Claude", url: "https://claude.ai/new", site: "claude" },
+    google: { label: "Gemini", url: "https://gemini.google.com/app", site: "gemini" },
+    mistral: { label: "Le Chat (Mistral)", url: "https://chat.mistral.ai/chat", site: "" },
+    meta: { label: "Meta AI", url: "https://www.meta.ai/", site: "" },
+    deepseek: { label: "DeepSeek", url: "https://chat.deepseek.com/", site: "" },
+    xai: { label: "Grok", url: "https://grok.com/", site: "" },
+    moonshot: { label: "Kimi", url: "https://www.kimi.com/", site: "" }
+  };
+  var COMPANY_KEYS = { openai: "openai", anthropic: "anthropic", google: "google", "mistral ai": "mistral",
+    mistral: "mistral", meta: "meta", deepseek: "deepseek", xai: "xai", moonshot: "moonshot" };
+  var SITE_PROVIDER = { chatgpt: "openai", claude: "anthropic", gemini: "google" };
+
+  // Provider key ("openai", "google", ...) from the API's company, or guessed from the model name. "" if unknown.
+  function providerKey(model, company) {
+    var c = String(company || "").trim().toLowerCase();
+    if (COMPANY_KEYS[c]) return COMPANY_KEYS[c];
+    var t = tokens(model);
+    if (t.gpt) return "openai";
+    if (t.claude) return "anthropic";
+    if (t.gemini || t.gemma) return "google";
+    if (t.mistral || t.mixtral || t.magistral || t.codestral) return "mistral";
+    if (t.llama) return "meta";
+    if (t.deepseek) return "deepseek";
+    if (t.grok) return "xai";
+    if (t.kimi) return "moonshot";
+    return "";
+  }
+
+  // { key, label, url, site } for a model, or null when unknown.
+  function providerOf(model, company) {
+    var k = providerKey(model, company);
+    return k && PROVIDERS[k] ? Object.assign({ key: k }, PROVIDERS[k]) : null;
+  }
+
+  function siteProvider(siteName) { return SITE_PROVIDER[siteName] || ""; }
+
   // ---------- Mock /recommend ----------
   var TASK_KEYWORDS = {
     code: ["code", "function", "bug", "error", "python", "javascript", "typescript", "sql", "regex", "api", "class",
       "compile", "debug", "script", "html", "css", "java", "fonction", "programme", "stack trace", "refactor"],
-    math: ["equation", "solve", "integral", "derivative", "calculate", "math", "probability", "algebra",
+    maths: ["equation", "solve", "integral", "derivative", "calculate", "math", "probability", "algebra",
       "résoudre", "resoudre", "calcul", "équation", "dérivée", "intégrale", "theorem", "matrix"],
-    resume: ["summarize", "summarise", "summary", "tl;dr", "tldr", "résume", "résumé", "resume", "résumer",
-      "key points", "points clés", "synthèse", "condense"],
+    contexte_long: ["summarize", "summarise", "summary", "tl;dr", "tldr", "résume", "résumé", "resume", "résumer",
+      "key points", "points clés", "synthèse", "condense", "this document", "ce document", "transcript", "attached"],
     redaction: ["write", "email", "e-mail", "letter", "essay", "post", "article", "rédige", "redige", "écris",
       "ecris", "lettre", "story", "poem", "cover letter", "linkedin", "tweet"],
     raisonnement: ["why", "explain", "reason", "logic", "compare", "analyse", "analyze", "pourquoi", "expliquer",
@@ -433,7 +510,7 @@
 
   function guessTask(prompt) {
     var p = " " + String(prompt || "").toLowerCase() + " ";
-    var best = "general", bestN = 0, tie = false;
+    var best = "redaction", bestN = 0, tie = false; // no keyword: default task, flagged as unsure
     Object.keys(TASK_KEYWORDS).forEach(function (task) {
       var n = 0;
       TASK_KEYWORDS[task].forEach(function (k) { if (p.indexOf(k) >= 0) n++; });
@@ -454,7 +531,7 @@
     return t.gpt ? "openai" : t.claude ? "anthropic" : t.gemini ? "google" : "other";
   }
 
-  var TASK_STRICTNESS = { code: 0.4, math: 0.4, raisonnement: 0.4, redaction: 0.2, resume: 0, general: 0 };
+  var TASK_STRICTNESS = { code: 0.4, maths: 0.4, raisonnement: 0.4, redaction: 0.2, contexte_long: 0 };
   var WATER_PER_WH = { openai: 3.6, anthropic: 3.2, google: 2.8, other: 3.5 };
   var CO2_PER_WH = 0.44;
   var LENGTH_FACTOR = { short: 0.6, medium: 1, long: 1.8 };
@@ -556,6 +633,12 @@
     fmtCo2: fmtCo2,
     fmtWater: fmtWater,
     mapSiteModel: mapSiteModel,
+    labelScore: labelScore,
+    closestModel: closestModel,
+    closestModels: closestModels,
+    PROVIDERS: PROVIDERS,
+    providerOf: providerOf,
+    siteProvider: siteProvider,
     guessTask: guessTask,
     guessLength: guessLength,
     mockRecommend: mockRecommend

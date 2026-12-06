@@ -11,8 +11,10 @@
   function token(name) { return css.getPropertyValue(name).trim(); }
 
   // Fixed colour per task (colour follows the task, never its rank).
-  var TASK_ORDER = ["code", "redaction", "raisonnement", "math", "resume", "general"];
-  var TASK_ALIAS = { coding: "code", writing: "redaction", reasoning: "raisonnement", summary: "resume", maths: "math" };
+  // API task names first; "general" collects anything else (and old history).
+  var TASK_ORDER = ["code", "redaction", "raisonnement", "maths", "contexte_long", "general"];
+  var TASK_ALIAS = { coding: "code", writing: "redaction", reasoning: "raisonnement", math: "maths",
+    summary: "contexte_long", resume: "contexte_long", long_context: "contexte_long" };
   function taskKey(t) {
     var k = String(t || "general").toLowerCase();
     k = TASK_ALIAS[k] || k;
@@ -330,6 +332,16 @@
   });
 
   // ---------- Init ----------
+  // Equivalent icons: show the emoji instead when a PNG in assets/icons/ is missing.
+  function setupEquivIcons() {
+    document.querySelectorAll(".equiv-img").forEach(function (img) {
+      function fail() { img.parentNode.classList.add("no-img"); }
+      if (img.complete && img.naturalWidth === 0) fail();
+      else img.addEventListener("error", fail);
+    });
+  }
+  setupEquivIcons();
+
   async function load() {
     try {
       render(await chrome.storage.local.get(["history", "stats"]));

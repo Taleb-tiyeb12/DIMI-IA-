@@ -253,6 +253,8 @@ button, select { font: inherit; color: inherit; }
 
 /* Actions */
 .actions { display: flex; gap: 8px; }
+.switch-note { margin: 8px 0 0; }
+.detected-note { margin: 0 0 8px; }
 .btn {
   flex: 1;
   height: 42px;
