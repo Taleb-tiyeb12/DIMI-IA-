@@ -71,7 +71,7 @@
   }
 
   // ---------- Shadow DOM UI ----------
-  var LOGO = extUrl("assets/logo.svg");
+  var LOGO = extUrl("assets/logo.png");
   var host = document.createElement("div");
   host.id = "dimi-ai-host";
   host.style.cssText = "all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483646;";
@@ -290,7 +290,7 @@
   function footer(res) {
     var demo = !res || res.offline || (res.view && res.view.mock);
     return '<p class="card-foot' + (demo ? " is-demo" : "") + '">' +
-      (demo ? "Demo data: the Dimi API is offline" : "Estimates from the MindShift environmental dataset") + "</p>";
+      (demo ? "Demo data (Demo mode is on in the Dimi popup)" : "Estimates from the MindShift environmental dataset") + "</p>";
   }
 
   // "0.90 Wh" + "0.34 Wh" -> "0.90 → 0.34 Wh"
@@ -318,7 +318,8 @@
       var l = c >= 0.8 ? "High" : c >= 0.6 ? "Medium" : "Low";
       return l + " confidence (" + Math.round(c * 100) + "%)";
     }
-    return String(c).charAt(0).toUpperCase() + String(c).slice(1) + " confidence";
+    var names = { solide: "High", incertain: "Low" }; // the API answers in French
+    return (names[c] || String(c).charAt(0).toUpperCase() + String(c).slice(1)) + " confidence";
   }
 
   function looksFrench(text) {
@@ -394,7 +395,7 @@
     var qPct = qr === null ? null : Math.round(qr * 100);
     var conf = confidenceText(s.confidence);
 
-    var html = header(v, res);
+    var html = header(v, res) + detectedNote(res);
 
     html += '<div class="section compare">' +
       '<div class="models">' +
@@ -441,18 +442,45 @@
     }
 
     html += briefTip(v);
+    var other = otherProvider(s);
     html += '<div class="actions">' +
-      '<button type="button" class="btn btn-fill" data-action="switch">Switch model</button>' +
+      '<button type="button" class="btn btn-fill" data-action="switch">' +
+      (other ? "Open in " + esc(other.label) : "Switch model") + "</button>" +
       '<button type="button" class="btn btn-outline" data-action="keep">Keep mine</button></div>';
+    if (other) {
+      html += '<p class="muted small switch-note">' + esc(s.model) + " is not on " + esc(siteLabel()) + ". Dimi opens " +
+        esc(other.label) + " in a new tab with your prompt" +
+        (other.site ? " already in the box. Check the model there, then press Send." : " copied. Paste it there (Ctrl+V) and choose " + esc(s.model) + ".") +
+        "</p>";
+    }
     return html + footer(res);
+  }
+
+  // "Detected GPT-5.2 Thinking: closest model in the data" when the site's model isn't in the dataset.
+  function detectedNote(res) {
+    if (!res || !res.approx || !res.siteModel) return "";
+    return '<p class="muted small detected-note">Detected “' + esc(res.siteModel) + "”, not in the data yet: Dimi uses the closest model. " +
+      "Pick another one in <strong>My model</strong> (Dimi popup) if it's wrong.</p>";
   }
 
   function renderOptimal(v, res) {
     var model = v.reference.model || res.siteModel || "Your model";
-    return header(v, res) +
+    // "Already optimal" only means no greener model keeps the quality asked for. With a poor grade
+    // the model still uses a lot of energy compared with the whole dataset: don't call it green.
+    if (/^[CDE]$/.test(v.reference.grade || "")) {
+      return header(v, res) + detectedNote(res) +
+        '<div class="section center"><p class="msg-title">No greener model keeps this quality</p>' +
+        '<p class="muted small">' + esc(model) + " uses more energy than most models (grade " + esc(v.reference.grade) +
+        "), but no greener model reaches the quality you asked for on this task. Lower <strong>Quality to keep</strong>" +
+        " in the Dimi popup (for example 90 %) to see greener options.</p></div>" +
+        briefTip(v) +
+        '<div class="actions"><button type="button" class="btn btn-outline" data-action="keep">Keep mine</button></div>' +
+        footer(res);
+    }
+    return header(v, res) + detectedNote(res) +
       '<div class="section happy"><span class="happy-icon" aria-hidden="true">🌿</span>' +
       '<p class="msg-title">You\'re already on a green choice 🌿</p>' +
-      '<p class="muted small">' + esc(v.message || model + " is the greenest model that keeps the quality this task needs.") + "</p></div>" +
+      '<p class="muted small">' + esc(model + " is the greenest model that keeps the quality this task needs.") + "</p></div>" +
       briefTip(v) +
       '<div class="actions"><button type="button" class="btn btn-outline" data-action="close">Great, keep it</button></div>' +
       footer(res);
@@ -474,14 +502,24 @@
   function renderMessage(v, res) {
     var titles = {
       no_score: "No quality score for this task yet",
-      no_data: "No environmental data for this model yet",
+      no_data: "No data for this task yet",
       ok: "No greener option found",
       error: "Couldn't analyse this prompt"
     };
+    var model = (v.reference && v.reference.model) || (res && res.siteModel) || "this model";
+    var task = String(v.taskLabel || "this task").toLowerCase();
+    // The API writes its messages in French: show our own English text instead.
+    var texts = {
+      no_score: "The dataset has no " + task + " score for " + model + " at this answer length, so Dimi can't compare it. " +
+        "Change the task above, or pick another model in My model (Dimi popup).",
+      no_data: "The dataset has no models with a " + task + " score for this answer length. Try another task above.",
+      ok: "No model in the dataset is greener while keeping the quality you asked for."
+    };
+    var detail = texts[v.status] || (v.mock ? v.message : "");
     var isError = v.status === "error" || !titles[v.status];
-    return header(v, res) +
+    return header(v, res) + detectedNote(res) +
       '<div class="section center"><p class="msg-title">' + esc(titles[v.status] || titles.error) + "</p>" +
-      (v.message ? '<p class="muted small">' + esc(v.message) + "</p>" : "") +
+      (detail ? '<p class="muted small">' + esc(detail) + "</p>" : "") +
       (isError ? '<button type="button" class="btn btn-outline btn-inline" data-action="retry">Try again</button>' : "") +
       "</div>" + footer(res);
   }
@@ -511,10 +549,60 @@
     entry.co2g = saving.co2g;
     entry.waterMl = saving.waterMl;
     entry.estimated = saving.estimated;
+    var other = otherProvider(s);
+    entry.toProvider = other ? other.key : E.siteProvider(adapter.name);
     send({ type: "record", entry: entry });
     closeCard();
-    adapter.openModelMenu();
-    showToast("Pick “" + s.model + "” in the model menu 🌿");
+
+    if (other) {
+      // Another provider: the extension can't change the model in that account, so it opens the site
+      // with the prompt. The clipboard copy is a backup in case the prompt box can't be filled there.
+      var prompt = adapter.readText();
+      copyText(prompt);
+      send({ type: "openProvider", model: s.model, company: s.company, prompt: prompt, from: siteLabel() }).then(function (r) {
+        if (!r || !r.ok) showToast("Couldn't open " + other.label + ". Your prompt is copied: open it yourself and paste it (Ctrl+V).", 7000);
+      });
+      return;
+    }
+
+    // Same provider: try to click the model in the site's own menu.
+    adapter.selectModel(s.model).then(function (done) {
+      if (dead) return;
+      showToast(done
+        ? "Switched to a menu item matching “" + s.model + "”. Check it before sending 🌿"
+        : "Pick “" + s.model + "” in the model menu 🌿", 6000);
+    });
+  }
+
+  // ---------- Cross-provider switch ----------
+  var SITE_LABELS = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini" };
+  function siteLabel() { return SITE_LABELS[adapter.name] || adapter.name; }
+
+  // The suggestion's provider when it is NOT the site we're on, else null.
+  function otherProvider(s) {
+    var p = s && E.providerOf(s.model, s.company);
+    if (!p) return null;
+    return p.key === E.siteProvider(adapter.name) ? null : p;
+  }
+
+  function copyText(text) {
+    try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {}); } catch (e) { /* ignore */ }
+  }
+
+  // On page load: if the user just clicked "Open in <this site>" on another site, fill the prompt here.
+  async function receiveHandoff() {
+    var r = await send({ type: "takeHandoff", site: adapter.name });
+    var h = r && r.ok && r.handoff;
+    if (!h) return;
+    // The prompt box can take a few seconds to appear on a fresh page.
+    for (var i = 0; i < 40 && !dead && !adapter.findBox(); i++) await new Promise(function (ok) { setTimeout(ok, 250); });
+    if (dead) return;
+    var filled = false;
+    if (adapter.findBox() && !adapter.readText()) filled = adapter.replaceText(h.prompt); // never overwrite what's there
+    var picked = await adapter.selectModel(h.model);
+    if (dead) return;
+    showToast((filled ? "Your prompt from " + h.from + " is ready. " : "Your prompt is copied: paste it with Ctrl+V. ") +
+      (picked ? "Check the model is “" + h.model + "”, then press Send." : "Pick “" + h.model + "” in the model menu, then press Send."), 9000);
   }
 
   function onKeep() {
@@ -620,6 +708,7 @@
   timers.position = setInterval(position, POSITION_MS);
   position();
   checkPrompt();
+  receiveHandoff();
 
   // Debug handle (content-script world only; the page can't see it).
   window.__dimi = { adapter: adapter, state: state, showToast: showToast, analyse: analyse, closeCard: closeCard };

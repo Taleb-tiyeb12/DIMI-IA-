@@ -84,7 +84,12 @@ button:focus-visible { outline: 2px solid var(--dimi-gold); outline-offset: 2px;
 .equivs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 14px 20px; }
 .equiv { display: flex; align-items: center; gap: 10px; font: var(--dimi-label); }
 .equiv strong { font: var(--dimi-subtitle); color: var(--dimi-text-ink); }
-.equiv-icon { font-size: 22px; line-height: 1; }
+.equiv-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; font-size: 22px; line-height: 1; }
+.equiv-img { display: block; width: 32px; height: 32px; object-fit: contain; }
+.equiv-emoji { display: none; }
+/* Fallback: if the PNG is missing, hide the image and show the emoji. */
+.equiv-icon.no-img .equiv-img { display: none; }
+.equiv-icon.no-img .equiv-emoji { display: inline; }
 
 /* Grid of charts / table / projection */
 .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: stretch; }

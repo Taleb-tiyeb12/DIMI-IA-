@@ -7,7 +7,7 @@
   // "2.5 Flash" -> "Gemini 2.5 Flash", "Fast" -> "Gemini Flash", "Thinking" / "Pro" -> "Gemini Pro".
   function cleanModel(label) {
     var s = String(label || "")
-      .replace(/\b(arrow_drop_down|keyboard_arrow_down|expand_more|check)\b/g, "") // material icon ligatures
+      .replace(/(arrow_drop_down|keyboard_arrow_down|expand_more)/g, " ").replace(/\bcheck\b/g, "") // material icon ligatures
       .replace(/\s+/g, " ").trim();
     if (!s) return "";
     var v = s.match(/(\d+(?:\.\d+)?\s*(?:flash[- ]lite|flash|pro)(?:\s*\(?(?:thinking|reasoning)\)?)?)/i);
@@ -23,7 +23,8 @@
     hosts: ["gemini.google.com"],
     box: ["rich-textarea .ql-editor[contenteditable='true']", "div[contenteditable='true'][role='textbox']"],
     anchor: ["input-area-v2", ".input-area-container", "rich-textarea"],
-    modelButton: ["[data-test-id='bard-mode-menu-button']", "bard-mode-switcher button"],
+    modelButton: ["[data-test-id='bard-mode-menu-button']", "bard-mode-switcher button", "[data-test-id*='mode-menu'] button",
+      "button[aria-label*='mode picker' i]", "button.input-area-switch"],
     cleanModel: cleanModel,
     defaultModel: "Gemini 2.5 Flash"
   });

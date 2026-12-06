@@ -39,7 +39,7 @@
     var mode = h && h.mode;
     if (mode === "live") { pill.className = "pill pill-live"; text.textContent = "API online"; }
     else if (mode === "demo") { pill.className = "pill pill-demo"; text.textContent = "Demo mode"; }
-    else { pill.className = "pill pill-offline"; text.textContent = "API offline · demo data"; }
+    else { pill.className = "pill pill-offline"; text.textContent = "API offline"; }
   }
 
   // ---------- Stats ----------

@@ -4,11 +4,11 @@ Dimi AI suggests the greenest AI model that keeps the quality your task needs, r
 
 A small Dimi button sits on the prompt box. When you stop typing, Dimi sends your prompt and the model you are using to the Dimi engine. Its eco grade appears on the button. Click it to see the suggestion card:
 
-- the detected task (code, writing, reasoning, math, summary, general), which you can correct;
+- the detected task (code, writing, reasoning, maths, long context), which you can correct;
 - your model vs the greenest model that keeps the quality you asked for;
 - the % of quality kept for this task;
 - the energy, CO₂ and water saved per prompt (in % and, when known, in Wh, g and mL);
-- **Switch model** (opens the site's model menu) or **Keep mine**;
+- **Switch model** (same site) or **Open in Gemini / ChatGPT / Claude** (other provider), or **Keep mine**. See [Switching model](#switching-model);
 - an optional **Answer briefly** line added to your prompt. This is the only prompt change Dimi makes. It costs no tokens: Dimi never uses an LLM to rewrite prompts.
 
 The toolbar popup shows this week's savings and the settings. The dashboard shows totals, charts, real-world equivalents and a "1 million users" projection.
@@ -17,12 +17,14 @@ The toolbar popup shows this week's savings and the settings. The dashboard show
 
 1. Start the Dimi engine API (see the backend README), for example `uvicorn api:app --reload`, on http://127.0.0.1:8000. Check http://127.0.0.1:8000/health.
 2. In Chrome, open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and select this folder (`dimi-extension`).
+3. Click **Load unpacked** and select the `extension/` folder of the repository (the folder that contains `manifest.json`).
 4. Open chatgpt.com, claude.ai or gemini.google.com and type a prompt.
 
 After a code change, click the reload icon on the Dimi AI card in `chrome://extensions`, then refresh the chat tab.
 
-**No API? It still works.** If the API is down (or **Demo mode** is on in the popup), Dimi uses built-in sample data and labels it "Demo data" everywhere.
+**API down?** The card says "Couldn't analyse this prompt" with a **Try again** button. Dimi never shows invented numbers in that case. To demo without the API, turn on **Demo mode** in the popup: Dimi then uses built-in sample data and labels it "Demo data" everywhere.
+
+**Model not recognised?** If the site's model name doesn't match a model in the dataset (for example a model newer than the dataset), the card asks you to pick your model. You can also fix it in **My model** in the popup.
 
 ### Settings (popup)
 - **Quality to keep**: 90 %, 95 % or 98 % (the `tolerance` sent to the engine).
@@ -44,7 +46,9 @@ A positive % is a saving. A negative % means an increase and is shown in red as 
 
 ## Eco grade
 
-If the engine gives no grade, the grade of your current model depends on how much energy the best suggestion saves:
+The engine API gives the grade: it compares the model's energy use with **all the models in the dataset** for that task and answer length (A = among the 20 % most frugal, E = among the 20 % most energy-hungry). This is the grade you normally see.
+
+The table below is only a fallback, used if the engine gives no grade (for example in Demo mode): the grade of your current model depends on how much energy the best suggestion saves:
 
 | Best energy saving | Grade |
 |---|---|
@@ -63,16 +67,38 @@ If the engine gives no grade, the grade of your current model depends on how muc
 | Car | 120 g CO₂ per km | Average new passenger car in the EU (EEA monitoring data, WLTP) |
 | Glass of water | 250 mL | Standard glass |
 
+These equivalents are **external data**: they do not come from the MindShift dataset. They are common reference values, chosen by us, to make the numbers easier to picture.
+
 When the engine gives only percentages, absolute savings use a per-prompt baseline of 0.9 Wh, 0.4 g CO₂ and 3.2 mL of water, and are flagged as estimated.
 
+**Load sample data** on the dashboard fills it with a **fictional** history (generated from the demo data) to show what the charts look like. Say so if you use it in a demo, and use **Clear history** afterwards.
+
 The "If 1 million users did this" card assumes 1,000,000 users × 15 prompts a day × 365 days, applied to your average saving per switch.
+
+## Switching model
+
+A Chrome extension **cannot change the model inside your ChatGPT, Claude or Gemini account directly**: there is no public API for it, and an extension can't act in another site's account. So Dimi does the next best thing:
+
+| Case | What Dimi does |
+|---|---|
+| Suggestion from the **same provider** (you're on ChatGPT, Dimi suggests another GPT model) | **Switch model** opens the site's model menu and tries to click the matching model. If it can't find it (menu changed, model in a sub-menu such as "Legacy models"), it leaves the menu open and tells you which one to pick. |
+| Suggestion from **another provider that Dimi supports** (you're on ChatGPT, Dimi suggests Gemini) | The button becomes **Open in Gemini**. Dimi copies your prompt, opens gemini.google.com in a new tab, pastes the prompt in the box there and opens the model menu. **It never presses Send**: you check the model and send it yourself. |
+| Suggestion from a provider Dimi doesn't run on (Mistral, Meta, DeepSeek, Grok, Kimi) | Dimi opens that provider's chat site and copies your prompt. Paste it (Ctrl+V) and pick the model. |
+
+Limits of the switch:
+- You must be signed in on the other site, and the suggested model must be available on your plan. Free plans often don't offer every model.
+- The other site starts a **new conversation**: the history of your current chat is not carried over.
+- Dataset names ("GPT-5 (medium)", "Gemini 2.5 Pro (AI Studio)") are not always the names shown in the site menus. Always check the selected model before sending.
+- Auto-selecting the model depends on each site's page structure (`content/adapters/`), which changes often. If it stops working, Dimi falls back to opening the menu.
+- The prompt hand-over expires after 3 minutes and is only kept in the browser's memory (`chrome.storage.session`), never sent anywhere.
 
 ## Limits
 
 - All figures are **estimates** from the MindShift environmental dataset, not live measurements of your prompts.
 - Site labels ("ChatGPT 5 Thinking", "Sonnet 4.5") are fuzzy-matched to dataset names ("GPT-5 (high)"). A wrong match can be fixed with **My model** in the popup.
 - ChatGPT, Claude and Gemini change their pages often. The CSS selectors in `content/adapters/` may need updating.
-- "Switch model" opens the site's model menu, but you pick the model yourself: sites don't allow extensions to change it reliably.
+- Model switching is best effort, see [Switching model](#switching-model).
+- If the site shows a model newer than the dataset (for example "Claude Opus 4.5" or "GPT-5.2 Thinking"), Dimi uses the closest model of the same family and tier ("Claude 4.1 Opus", "GPT-5 (high)") and says so on the card. If it can't even tell the family, it asks you to choose your model.
 - Demo data is clearly labelled but is not real.
 
 ## Structure
@@ -88,10 +114,14 @@ popup/                 toolbar popup
 dashboard/             savings dashboard (Chart.js, with CSS fallback)
 styles/tokens.css      design tokens from the Figma file
 styles/fonts.css       Poppins @font-face
-assets/                logo.svg, icons/, fonts/
+assets/                logo.png (main logo), icons/ (16-128 px sizes of it), fonts/
 lib/chart.umd.min.js   Chart.js 4.4.6
 tests/eco.html         quick checks for shared/eco.js (open in Chrome, see the console)
 ```
+
+## Use of an AI assistant
+
+This extension was written with the help of an AI coding assistant (Claude, by Anthropic). The team reviewed, tested and is responsible for the code.
 
 ## Licence
 

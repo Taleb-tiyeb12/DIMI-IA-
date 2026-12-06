@@ -2,7 +2,8 @@
 // config: {
 //   name, hosts: ["chatgpt.com"],
 //   box: [selectors], anchor: [selectors], modelButton: [selectors],   // tried in order, visible only
-//   cleanModel(label) -> string, defaultModel: "GPT-5"
+//   cleanModel(label) -> string, defaultModel: "GPT-5",
+//   menuLabel(label) -> string   // optional: turns a model-menu item ("Thinking mini") into a model name
 // }
 (function () {
   "use strict";
@@ -64,6 +65,20 @@
     return true;
   }
 
+  // Same click sequence a real mouse sends (Radix menus react to pointerdown, others to click).
+  function pressLikeMouse(el) {
+    var opts = { bubbles: true, cancelable: true, button: 0, pointerType: "mouse", isPrimary: true };
+    el.dispatchEvent(new PointerEvent("pointerdown", opts));
+    el.dispatchEvent(new MouseEvent("mousedown", opts));
+    el.dispatchEvent(new PointerEvent("pointerup", opts));
+    el.dispatchEvent(new MouseEvent("mouseup", opts));
+    el.click();
+  }
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  var MENU_ITEMS = "[role='menuitem'], [role='menuitemradio'], [role='option'], [role='menuitemcheckbox']";
+
   function clean(s) {
     return String(s || "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
   }
@@ -118,7 +133,24 @@
         return insertIntoEditable(box, text, true);
       },
 
-      modelButton: function () { return first(config.modelButton); },
+      // The site's model button: known selectors first, then any menu button near the prompt box
+      // whose text looks like a model name (sites rename their test ids often).
+      modelButton: function () {
+        var b = first(config.modelButton);
+        if (b || !config.cleanModel) return b;
+        var scope = adapter.findAnchor() || document;
+        var zones = [scope, scope.parentElement && scope.parentElement.parentElement, document];
+        for (var z = 0; z < zones.length; z++) {
+          if (!zones[z]) continue;
+          var list = zones[z].querySelectorAll("button[aria-haspopup], button[aria-expanded]");
+          for (var i = 0; i < list.length; i++) {
+            if (!isVisible(list[i])) continue;
+            var t = clean(list[i].innerText) || clean(list[i].getAttribute("aria-label"));
+            if (t && t.length < 60 && config.cleanModel(t) && (!config.looksLikeModel || config.looksLikeModel(t))) return list[i];
+          }
+        }
+        return null;
+      },
 
       // Dataset-agnostic, cleaned site label such as "GPT-5 Thinking". Falls back to defaultModel.
       detectModel: function () {
@@ -143,6 +175,32 @@
           if (btn.getAttribute("aria-expanded") !== "true") btn.click();
         }, 60);
         return true;
+      },
+
+      // Opens the model menu and clicks the item that best matches `model` (a dataset name).
+      // Resolves true if an item was clicked, false if not (the menu is then left open for the user).
+      // Best effort: sites change their menus often, and models in sub-menus ("Legacy models") are not reached.
+      selectModel: function (model) {
+        var score = window.DimiEco && window.DimiEco.labelScore;
+        if (!model || !score || !adapter.openModelMenu()) return Promise.resolve(false);
+        var tries = 0;
+        function look() {
+          var best = null, bestScore = 2; // same "confident match" threshold as mapSiteModel
+          var items = document.querySelectorAll(MENU_ITEMS);
+          for (var i = 0; i < items.length; i++) {
+            if (!isVisible(items[i])) continue;
+            var label = clean(String(items[i].innerText || "").split("\n")[0]);
+            if (!label) continue;
+            var name = (config.menuLabel && clean(config.menuLabel(label))) ||
+              (config.cleanModel && clean(config.cleanModel(label))) || label;
+            var sc = score(name, model);
+            if (sc > bestScore) { bestScore = sc; best = items[i]; }
+          }
+          if (best) { pressLikeMouse(best); return true; }
+          if (++tries >= 8) return false;
+          return wait(250).then(look); // the menu can take a moment to render
+        }
+        return wait(200).then(look);
       }
     };
     return adapter;

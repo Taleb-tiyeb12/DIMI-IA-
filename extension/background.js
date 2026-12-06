@@ -118,7 +118,11 @@ async function recommend(msg) {
   const settings = await getSettings();
   const catalog = await getModels();
   const siteModel = msg.siteModel || "";
-  const currentModel = settings.modelOverride || E.mapSiteModel(siteModel, catalog.models) || "";
+  const exact = settings.modelOverride || E.mapSiteModel(siteModel, catalog.models) || "";
+  // Site model newer than the dataset: use the closest one of the same family and tier, and say so on the card.
+  const approxList = exact ? [] : E.closestModels(siteModel, catalog.models).slice(0, 4);
+  let approx = approxList[0] || "";
+  const currentModel = exact || approx;
 
   const body = { prompt: String(msg.prompt || ""), tolerance: Number(settings.tolerance) || E.DEFAULTS.tolerance };
   if (currentModel) body.current_model = currentModel;
@@ -127,18 +131,27 @@ async function recommend(msg) {
 
   let raw;
   let offline = false;
-  let error = "";
   if (settings.demoMode) {
     raw = E.mockRecommend(body);
     offline = true;
   } else {
     try {
       raw = await api("/recommend", { method: "POST", body: JSON.stringify(body) });
+      // The closest model may have no score for this task or answer length (e.g. "Claude 4.1 Opus" has
+      // no "Short" scores): try the next closest of the same family before giving up.
+      for (let i = 1; approx && i < approxList.length && (raw.status === "no_score" || raw.status === "unknown_model"); i++) {
+        approx = approxList[i];
+        body.current_model = approx;
+        raw = await api("/recommend", { method: "POST", body: JSON.stringify(body) });
+      }
+      // Without current_model the API compares against its best model, which is NOT the user's model.
+      // Ask the user to pick their model instead of showing a wrong "Your model".
+      if (!currentModel) raw = { ...raw, status: "unknown_model", reference: null, suggestions: [] };
     } catch (err) {
-      console.warn("Dimi: /recommend failed, using demo data.", err.message);
-      raw = E.mockRecommend(body);
-      offline = true;
-      error = err.message;
+      // Never show invented numbers when the API fails: the card shows the error and "Try again".
+      // (Demo mode in the popup is still there for a demo without the API.)
+      console.warn("Dimi: /recommend failed.", err.message);
+      return { ok: false, error: err.message };
     }
   }
 
@@ -149,10 +162,10 @@ async function recommend(msg) {
     view: E.normalizeResponse(raw, body),
     request: body,
     offline,
-    error,
     models: catalog.models,
     tasks: catalog.tasks,
-    siteModel
+    siteModel,
+    approx: !!approx
   };
 }
 
@@ -175,6 +188,33 @@ async function record(msg) {
   return { ok: true, count: history.length };
 }
 
+// ---------- Switch to another provider ----------
+// The extension can't change the model inside another site's account. So for a model from another
+// provider it opens that site in a new tab and hands the prompt over; the content script on that site
+// fills the prompt box (it never sends it) and opens the model menu.
+const HANDOFF_TTL_MS = 3 * 60 * 1000;
+let handoff = null; // { site, model, prompt, from, ts } (kept in memory and in storage.session)
+
+async function openProvider(msg) {
+  const p = E.providerOf(msg.model, msg.company);
+  if (!p) return { ok: false, error: "Unknown provider for " + msg.model };
+  if (p.site) {
+    handoff = { site: p.site, model: String(msg.model || ""), prompt: String(msg.prompt || ""), from: String(msg.from || ""), ts: Date.now() };
+    try { await chrome.storage.session.set({ handoff }); } catch {}
+  }
+  await chrome.tabs.create({ url: p.url });
+  return { ok: true, provider: p.label, supported: !!p.site };
+}
+
+async function takeHandoff(msg) {
+  let h = handoff;
+  if (!h) { try { h = (await chrome.storage.session.get("handoff")).handoff || null; } catch {} }
+  if (!h || h.site !== msg.site || Date.now() - h.ts > HANDOFF_TTL_MS) return { ok: true, handoff: null };
+  handoff = null;
+  try { await chrome.storage.session.remove("handoff"); } catch {}
+  return { ok: true, handoff: h };
+}
+
 async function openDashboard() {
   await chrome.tabs.create({ url: chrome.runtime.getURL("dashboard/dashboard.html") });
   return { ok: true };
@@ -185,7 +225,9 @@ const handlers = {
   models: getModels,
   health,
   record,
-  openDashboard
+  openDashboard,
+  openProvider,
+  takeHandoff
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
