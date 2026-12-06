@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dimi AI</title>
+  <link rel="stylesheet" href="../styles/fonts.css">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <div class="brand">
+      <img class="brand-logo" src="../assets/logo.svg" alt="">
+      <span class="brand-name">Dimi AI</span>
+    </div>
+    <span id="status" class="pill pill-checking"><span class="dot"></span><span id="status-text">Checking…</span></span>
+  </header>
+  <div class="strip" aria-hidden="true"></div>
+
+  <main class="body">
+    <section class="week">
+      <p class="week-label">This week</p>
+      <p class="week-main" id="week-co2">0 g CO₂ saved</p>
+      <p class="week-equiv" id="week-equiv">Switch to a greener model to start saving 🌿</p>
+    </section>
+
+    <div class="tiles">
+      <div class="tile"><span class="tile-label">Energy</span><span class="tile-value" id="week-energy">0 Wh</span></div>
+      <div class="tile"><span class="tile-label">Water</span><span class="tile-value" id="week-water">0 mL</span></div>
+    </div>
+    <div class="counts">
+      <span id="count-analysed">0 prompts analysed</span>
+      <span id="count-switches">0 switches</span>
+    </div>
+
+    <section class="settings" aria-label="Settings">
+      <div class="field">
+        <span class="field-label" id="tol-label">Quality to keep</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="tol-label">
+          <button type="button" role="radio" data-tol="0.9">90%</button>
+          <button type="button" role="radio" data-tol="0.95">95%</button>
+          <button type="button" role="radio" data-tol="0.98">98%</button>
+        </div>
+      </div>
+
+      <label class="field">
+        <span class="field-label">My model</span>
+        <select id="model" class="input">
+          <option value="">Auto-detect</option>
+        </select>
+      </label>
+
+      <div class="field field-row">
+        <span class="field-label" id="demo-label">Demo mode <small>(always use sample data)</small></span>
+        <button type="button" id="demo" class="switch" role="switch" aria-checked="false" aria-labelledby="demo-label"><span></span></button>
+      </div>
+
+      <label class="field">
+        <span class="field-label">API URL</span>
+        <input id="api" class="input input-small" type="url" spellcheck="false" placeholder="http://127.0.0.1:8000">
+      </label>
+    </section>
+
+    <button type="button" id="dashboard" class="btn">Open dashboard →</button>
+  </main>
+
+  <script src="../shared/eco.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

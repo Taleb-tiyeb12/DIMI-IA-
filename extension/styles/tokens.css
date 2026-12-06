@@ -1,0 +1,47 @@
+/* Dimi design tokens, mirrored from the Figma "Dimi colors" variables and Dimi/... text styles. */
+:root, :host {
+  /* Colors */
+  --dimi-brand-green: #1c830c;
+  --dimi-brand-green-dark: #156409;
+  --dimi-brand-light: #cfffa3;
+  --dimi-gold: #d4a23a;
+  --dimi-surface-white: #ffffff;
+  --dimi-surface-tint: #f1fbe6;
+  --dimi-text-ink: #14261a;
+  --dimi-text-muted: #4b5e50;
+  --dimi-border: #dcebd2;
+  --dimi-danger: #dc2626;
+  --dimi-danger-tint: #fdecec;
+  --dimi-water: #2f7fb8;         /* dashboard "Water saved" (Figma 11:2) */
+  /* Eco grades */
+  --dimi-grade-a: #16a34a;
+  --dimi-grade-b: #65a30d;
+  --dimi-grade-c: #ca8a04;
+  --dimi-grade-d: #f97316;
+  --dimi-grade-e: #dc2626;
+
+  /* Chart categories (one fixed colour per task; colour-blind checked) */
+  --dimi-chart-1: #1c830c; /* code */
+  --dimi-chart-2: #2f7fb8; /* writing */
+  --dimi-chart-3: #d4a23a; /* reasoning */
+  --dimi-chart-4: #7c3aed; /* math */
+  --dimi-chart-5: #f97316; /* summary */
+  --dimi-chart-6: #c0397a; /* general */
+
+  /* Type: Poppins (styles/fonts.css) */
+  --dimi-font: "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --dimi-title-l: 700 22px/1.15 var(--dimi-font);
+  --dimi-title: 700 20px/1.15 var(--dimi-font);
+  --dimi-title-s: 700 18px/1.2 var(--dimi-font);
+  --dimi-subtitle: 600 16px/1.25 var(--dimi-font);
+  --dimi-body: 500 14px/1.35 var(--dimi-font);
+  --dimi-label: 500 12px/1.3 var(--dimi-font);
+  --dimi-caption: 400 11px/1.3 var(--dimi-font);
+  --dimi-micro: 400 10px/1.3 var(--dimi-font);
+
+  /* Shape */
+  --dimi-radius-card: 18px;
+  --dimi-radius-section: 12px;
+  --dimi-radius-pill: 999px;
+  --dimi-shadow: 0 12px 32px rgba(20, 38, 26, 0.18), 0 2px 6px rgba(20, 38, 26, 0.08);
+}
