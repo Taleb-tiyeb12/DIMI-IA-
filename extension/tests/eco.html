@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DimiEco tests</title>
+  <style>body { font: 13px/1.4 monospace; padding: 16px; } pre { white-space: pre-wrap; }</style>
+</head>
+<body>
+  <h1>DimiEco tests</h1>
+  <p>Open the console (F12). Results are also printed below.</p>
+  <pre id="out"></pre>
+  <script src="../shared/eco.js"></script>
+  <script>
+    (function () {
+      var E = self.DimiEco, out = document.getElementById("out");
+      function log(label, value) {
+        console.log(label, value);
+        out.textContent += label + " " + (typeof value === "string" ? value : JSON.stringify(value, null, 2)) + "\n\n";
+      }
+
+      log("fmtPct(62)", E.fmtPct(62));
+      log("fmtPct(-12)", E.fmtPct(-12));
+      log("fmtPct(0.62 fraction is not converted here)", E.fmtPct(0.62));
+      log("fmtEnergy / fmtCo2 / fmtWater", [E.fmtEnergy(0.34), E.fmtEnergy(4200), E.fmtCo2(0.4), E.fmtWater(3200)].join(" | "));
+
+      // API-style response with fractions, French task, no grade, no quality_ratio.
+      var raw = {
+        status: "ok", task: "raisonnement", ask_user_to_confirm_task: true, length: "long",
+        reference: { model: "GPT-5 (high)", score: 90 },
+        suggestions: [
+          { name: "GPT-5 mini (high)", savings: { energy: 0.62, co2: 0.6, water: -0.12 }, score: 86, reason: "Cheaper" },
+          { model: "GPT-5 (medium)", savings: { energy: "45%", co2: 44, water: 40 }, quality_ratio: 98 }
+        ]
+      };
+      var view = E.normalizeResponse(raw, { current_model: "GPT-5 (high)" });
+      log("normalizeResponse(api-like)", view);
+      log("absoluteSaving(view, best)", E.absoluteSaving(view, view.suggestions[0]));
+
+      log("normalizeResponse(null)", E.normalizeResponse(null));
+      log("normalizeResponse(mock GPT-5 high)", E.normalizeResponse(E.mockRecommend({
+        prompt: "Explain why my python function throws a KeyError", current_model: "GPT-5 (high)"
+      })));
+      log("normalizeResponse(mock already_optimal)", E.normalizeResponse(E.mockRecommend({
+        prompt: "Summarize this article", current_model: "GPT-5 nano (high)"
+      })));
+
+      ["ChatGPT 5 Thinking", "GPT-5", "Sonnet 4.5", "Claude Opus 4.1", "Gemini 2.5 Flash", "2.5 Pro", "o3"].forEach(function (l) {
+        log("mapSiteModel(" + l + ")", E.mapSiteModel(l));
+      });
+
+      var p = E.projection({ energyWh: 0.5, co2g: 0.22, waterMl: 1.8 });
+      log("projection(0.5 Wh)", E.fmtEnergy(p.energyWh) + ", " + E.fmtCo2(p.co2g) + ", " + E.fmtWater(p.waterMl));
+      log("equivalents(150 Wh, 1200 g, 5000 mL)", E.equivalents({ energyWh: 150, co2g: 1200, waterMl: 5000 }));
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+// Site adapter factory. Each site file calls DimiAdapters.make(config) and stores the result.
+// config: {
+//   name, hosts: ["chatgpt.com"],
+//   box: [selectors], anchor: [selectors], modelButton: [selectors],   // tried in order, visible only
+//   cleanModel(label) -> string, defaultModel: "GPT-5"
+// }
+(function () {
+  "use strict";
+  var NS = (window.DimiAdapters = window.DimiAdapters || {});
+  if (NS.make) return;
+
+  function isVisible(el) {
+    if (!el || !el.isConnected) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return false;
+    var cs = getComputedStyle(el);
+    return cs.visibility !== "hidden" && cs.display !== "none";
+  }
+
+  // First visible element matching the selectors, tried in order.
+  function first(selectors, root) {
+    root = root || document;
+    for (var i = 0; i < (selectors || []).length; i++) {
+      var list;
+      try { list = root.querySelectorAll(selectors[i]); } catch (e) { continue; } // bad selector: skip
+      for (var j = 0; j < list.length; j++) if (isVisible(list[j])) return list[j];
+    }
+    return null;
+  }
+
+  function isTextField(el) {
+    return !!el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT");
+  }
+
+  // React and others track the value through the native setter, so plain `el.value = x` is ignored.
+  function setNativeValue(el, value) {
+    var proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    var setter = Object.getOwnPropertyDescriptor(proto, "value").set;
+    setter.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // Focus a contenteditable and select its content (collapse=false) or put the caret at the end (collapse=true).
+  function selectEditable(el, collapseToEnd) {
+    el.focus();
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    if (collapseToEnd) range.collapse(false);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function insertIntoEditable(el, text, replace) {
+    selectEditable(el, !replace);
+    var ok = false;
+    try { ok = document.execCommand("insertText", false, text); } catch (e) { ok = false; }
+    if (!ok) {
+      // Last resort: edit the DOM and tell the editor something changed.
+      if (replace) el.textContent = text;
+      else (el.lastElementChild || el).appendChild(document.createTextNode(text));
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+    }
+    return true;
+  }
+
+  function clean(s) {
+    return String(s || "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  function make(config) {
+    config = config || {};
+    var adapter = {
+      name: config.name || "site",
+      hosts: config.hosts || [],
+
+      findBox: function () { return first(config.box); },
+
+      // The whole composer, used to position the Dimi button.
+      findAnchor: function (box) {
+        box = box || adapter.findBox();
+        if (!box) return null;
+        var sels = config.anchor || [];
+        for (var i = 0; i < sels.length; i++) {
+          var a = null;
+          try { a = box.closest(sels[i]); } catch (e) { a = null; }
+          if (a && isVisible(a)) return a;
+        }
+        return first(sels) || box;
+      },
+
+      readText: function (box) {
+        box = box || adapter.findBox();
+        if (!box) return "";
+        var t = isTextField(box) ? box.value : box.innerText;
+        return String(t || "").replace(/ /g, " ").trim();
+      },
+
+      appendText: function (text, box) {
+        box = box || adapter.findBox();
+        if (!box) return false;
+        if (isTextField(box)) {
+          box.focus();
+          setNativeValue(box, box.value + text);
+          return true;
+        }
+        return insertIntoEditable(box, text, false);
+      },
+
+      replaceText: function (text, box) {
+        box = box || adapter.findBox();
+        if (!box) return false;
+        if (isTextField(box)) {
+          box.focus();
+          setNativeValue(box, text);
+          return true;
+        }
+        return insertIntoEditable(box, text, true);
+      },
+
+      modelButton: function () { return first(config.modelButton); },
+
+      // Dataset-agnostic, cleaned site label such as "GPT-5 Thinking". Falls back to defaultModel.
+      detectModel: function () {
+        var btn = adapter.modelButton();
+        var label = "";
+        if (btn) label = clean(btn.innerText) || clean(btn.getAttribute("aria-label"));
+        var out = label && config.cleanModel ? clean(config.cleanModel(label)) : label;
+        return out || config.defaultModel || "";
+      },
+
+      // Opens the site's model menu. Radix menus open on pointerdown; others on click.
+      openModelMenu: function () {
+        var btn = adapter.modelButton();
+        if (!btn) return false;
+        btn.focus();
+        var opts = { bubbles: true, cancelable: true, button: 0, pointerType: "mouse", isPrimary: true };
+        btn.dispatchEvent(new PointerEvent("pointerdown", opts));
+        btn.dispatchEvent(new MouseEvent("mousedown", opts));
+        btn.dispatchEvent(new PointerEvent("pointerup", opts));
+        btn.dispatchEvent(new MouseEvent("mouseup", opts));
+        setTimeout(function () {
+          if (btn.getAttribute("aria-expanded") !== "true") btn.click();
+        }, 60);
+        return true;
+      }
+    };
+    return adapter;
+  }
+
+  // The adapter whose hosts match the hostname (exact or subdomain), or null.
+  function forHost(hostname) {
+    hostname = String(hostname || location.hostname);
+    var keys = Object.keys(NS);
+    for (var i = 0; i < keys.length; i++) {
+      var a = NS[keys[i]];
+      if (!a || !Array.isArray(a.hosts)) continue;
+      for (var j = 0; j < a.hosts.length; j++) {
+        var h = a.hosts[j];
+        if (hostname === h || hostname.slice(-(h.length + 1)) === "." + h) return a;
+      }
+    }
+    return null;
+  }
+
+  NS.make = make;
+  NS.forHost = forHost;
+  NS.util = { first: first, isVisible: isVisible, clean: clean };
+})();

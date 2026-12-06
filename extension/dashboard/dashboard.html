@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dimi AI · Your impact</title>
+  <link rel="icon" href="../assets/icons/icon32.png">
+  <link rel="stylesheet" href="../styles/fonts.css">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="head">
+    <div class="brand">
+      <img class="brand-logo" src="../assets/logo.svg" alt="">
+      <span class="brand-name">Dimi AI</span>
+      <span class="brand-sub">· Your impact</span>
+    </div>
+    <div class="head-actions">
+      <span class="pill" id="range"></span>
+      <button type="button" class="btn-head" id="sample">Load sample data</button>
+      <button type="button" class="btn-head btn-head-ghost" id="clear">Clear data</button>
+    </div>
+  </header>
+  <div class="strip" aria-hidden="true"></div>
+
+  <main class="page">
+    <section class="kpis" aria-label="Totals">
+      <article class="card kpi">
+        <p class="kpi-label">Energy saved</p>
+        <p class="kpi-value" id="kpi-energy">0 Wh</p>
+        <p class="kpi-sub" id="kpi-energy-sub"></p>
+      </article>
+      <article class="card kpi">
+        <p class="kpi-label">CO₂ avoided</p>
+        <p class="kpi-value" id="kpi-co2">0 g</p>
+        <p class="kpi-sub" id="kpi-co2-sub"></p>
+      </article>
+      <article class="card kpi">
+        <p class="kpi-label">Water saved</p>
+        <p class="kpi-value kpi-water" id="kpi-water">0 mL</p>
+        <p class="kpi-sub" id="kpi-water-sub"></p>
+      </article>
+      <article class="card kpi">
+        <p class="kpi-label">Model switches</p>
+        <p class="kpi-value" id="kpi-switches">0</p>
+        <p class="kpi-sub" id="kpi-switches-sub"></p>
+      </article>
+      <article class="card kpi">
+        <p class="kpi-label">Suggestions accepted</p>
+        <p class="kpi-value" id="kpi-accept">–</p>
+        <p class="kpi-sub" id="kpi-accept-sub">switch ÷ (switch + keep)</p>
+      </article>
+    </section>
+
+    <section class="card equivs" aria-label="Real-world equivalents">
+      <div class="equiv"><span class="equiv-icon" aria-hidden="true">📱</span><span><strong id="eq-phone">0</strong> phone charges</span></div>
+      <div class="equiv"><span class="equiv-icon" aria-hidden="true">🚗</span><span><strong id="eq-car">0</strong> km by car</span></div>
+      <div class="equiv"><span class="equiv-icon" aria-hidden="true">💧</span><span><strong id="eq-water">0</strong> glasses of water</span></div>
+      <div class="equiv"><span class="equiv-icon" aria-hidden="true">💡</span><span><strong id="eq-led">0</strong> hours of a 10 W LED</span></div>
+    </section>
+
+    <section class="grid">
+      <article class="card chart-card span-2">
+        <h2 class="card-title">Energy saved per day (last 7 days)</h2>
+        <div class="chart-box" id="bar-box"><canvas id="bar" aria-label="Energy saved per day, last 7 days" role="img"></canvas></div>
+      </article>
+      <article class="card chart-card">
+        <h2 class="card-title">Switches by task</h2>
+        <div class="chart-box chart-box-donut" id="donut-box"><canvas id="donut" aria-label="Model switches by task" role="img"></canvas></div>
+        <ul class="legend" id="donut-legend"></ul>
+      </article>
+
+      <article class="card span-2">
+        <h2 class="card-title">Recent events</h2>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Time</th><th>Site</th><th>Action</th><th>From → to</th><th class="num">Energy</th></tr></thead>
+            <tbody id="events"></tbody>
+          </table>
+        </div>
+      </article>
+      <article class="card projection">
+        <p class="proj-label">If 1 million users did this</p>
+        <div class="proj-values">
+          <p><strong id="proj-energy">–</strong> <span>MWh of energy a year</span></p>
+          <p><strong id="proj-co2">–</strong> <span>tonnes of CO₂ a year</span></p>
+          <p><strong id="proj-water">–</strong> <span>m³ of water a year</span></p>
+        </div>
+        <p class="proj-note" id="proj-note"></p>
+      </article>
+    </section>
+
+    <p class="foot" id="foot">Savings are estimates from the MindShift environmental dataset. Equivalents: phone charge 15 Wh, 10 W LED for 1 h = 10 Wh, car 120 g CO₂/km, glass of water 250 mL.</p>
+  </main>
+
+  <script src="../lib/chart.umd.min.js"></script>
+  <script src="../shared/eco.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

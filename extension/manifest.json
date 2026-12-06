@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Dimi AI",
+  "version": "0.1.0",
+  "description": "Greener AI prompts on ChatGPT, Claude and Gemini.",
+  "icons": { "16": "assets/icons/icon16.png", "32": "assets/icons/icon32.png", "48": "assets/icons/icon48.png", "128": "assets/icons/icon128.png" },
+  "action": { "default_title": "Dimi AI", "default_popup": "popup/popup.html" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:8000/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*", "https://claude.ai/*", "https://gemini.google.com/*"],
+      "js": ["shared/eco.js", "content/adapters/base.js", "content/adapters/chatgpt.js", "content/adapters/claude.js", "content/adapters/gemini.js", "content/main.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["styles/*", "content/card.css", "assets/*", "assets/fonts/*"],
+      "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*", "https://claude.ai/*", "https://gemini.google.com/*"]
+    }
+  ]
+}

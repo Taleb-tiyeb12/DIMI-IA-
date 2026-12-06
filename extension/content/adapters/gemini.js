@@ -1,0 +1,30 @@
+// Gemini adapter (gemini.google.com).
+(function () {
+  "use strict";
+  var NS = window.DimiAdapters;
+  if (!NS || !NS.make) return;
+
+  // "2.5 Flash" -> "Gemini 2.5 Flash", "Fast" -> "Gemini Flash", "Thinking" / "Pro" -> "Gemini Pro".
+  function cleanModel(label) {
+    var s = String(label || "")
+      .replace(/\b(arrow_drop_down|keyboard_arrow_down|expand_more|check)\b/g, "") // material icon ligatures
+      .replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    var v = s.match(/(\d+(?:\.\d+)?\s*(?:flash[- ]lite|flash|pro)(?:\s*\(?(?:thinking|reasoning)\)?)?)/i);
+    if (v) return "Gemini " + v[1].replace(/\s+/g, " ").trim();
+    if (/^gemini\b/i.test(s) && /\d|flash|pro/i.test(s)) return s;
+    if (/\bfast\b|\bflash\b/i.test(s)) return "Gemini Flash";
+    if (/thinking|\bpro\b/i.test(s)) return "Gemini Pro";
+    return "";
+  }
+
+  NS.gemini = NS.make({
+    name: "gemini",
+    hosts: ["gemini.google.com"],
+    box: ["rich-textarea .ql-editor[contenteditable='true']", "div[contenteditable='true'][role='textbox']"],
+    anchor: ["input-area-v2", ".input-area-container", "rich-textarea"],
+    modelButton: ["[data-test-id='bard-mode-menu-button']", "bard-mode-switcher button"],
+    cleanModel: cleanModel,
+    defaultModel: "Gemini 2.5 Flash"
+  });
+})();
