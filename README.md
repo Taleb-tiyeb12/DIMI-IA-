@@ -11,12 +11,14 @@ L'utilisateur ne voit ni l'énergie, ni le carbone, ni l'eau que son choix impli
 
 Une extension Chrome pour ChatGPT, Claude et Gemini. Avant l'envoi d'un prompt, elle :
 
-1. détecte le type de tâche et la longueur de réponse attendue ;
-2. propose jusqu'à 3 modèles plus sobres dont le score de benchmark reste suffisant ;
-3. affiche les économies estimées (énergie, CO₂, eau) ;
-4. propose d'ajouter une demande de réponse concise.
+1. détecte le type de tâche et la longueur de réponse attendue (modifiables sur la carte) ;
+2. lit le modèle utilisé sur le site ;
+3. propose jusqu'à 3 modèles plus sobres dont le score de benchmark reste suffisant ;
+4. affiche les économies estimées (énergie, CO₂, eau) et une note A à E ;
+5. aide à changer de modèle, y compris vers un autre fournisseur ;
+6. propose d'ajouter une demande de réponse concise.
 
-L'utilisateur garde la décision : il change de modèle lui-même ou garde le sien.
+L'utilisateur garde la décision : Dimi n'envoie jamais un prompt à sa place.
 
 ## Architecture
 
@@ -42,6 +44,8 @@ L'utilisateur garde la décision : il change de modèle lui-même ou garde le si
 
 ## Installation du moteur
 
+Dans le terminal de VS Code, à la racine du dépôt :
+
     python -m venv .venv
     # Windows (PowerShell)
     .venv\Scripts\Activate.ps1
@@ -49,9 +53,11 @@ L'utilisateur garde la décision : il change de modèle lui-même ou garde le si
     source .venv/bin/activate
     pip install -r requirements.txt
 
-    python train.py                   # entraîne le détecteur de tâche
+    python train.py                   # entraîne le détecteur de tâche (data/task_classifier.joblib)
     python -m pytest -q               # tests
     uvicorn api:app --reload          # API sur http://127.0.0.1:8000 (essai : /docs)
+
+Vérifier http://127.0.0.1:8000/health et laisser ce terminal ouvert.
 
 La table `data/models_table.csv` est fournie. Pour la reconstruire, placer
 `master_environmental_dataset.csv` (ou son .zip) dans `data/`, puis lancer
@@ -59,28 +65,47 @@ La table `data/models_table.csv` est fournie. Pour la reconstruire, placer
 
 ## L'extension Chrome
 
-Nom : **Dimi AI** (Manifest V3, interface en anglais).
+Nom : **Dimi AI** (Manifest V3, interface en anglais). Détails : [extension/README.md](extension/README.md).
 
 - Un bouton Dimi sur la zone de saisie affiche la note écologique après une pause de frappe.
-- La carte de suggestion montre la tâche détectée (modifiable), le modèle actuel et le modèle
-  proposé, la qualité conservée et les économies d'énergie, de CO₂ et d'eau.
-- « Switch model » ouvre le menu des modèles du site ; « Keep mine » garde le modèle actuel.
-- L'option « Answer briefly » ajoute une demande de réponse concise au prompt.
+- La carte de suggestion montre la tâche et la longueur de réponse attendue (Short, Medium, Long),
+  toutes deux modifiables, le modèle actuel et le modèle proposé, la qualité conservée et les
+  économies d'énergie, de CO₂ et d'eau.
+- Si le site affiche un modèle plus récent que les données (ex. « Opus 4.5 », « GPT-5.2 »), Dimi
+  utilise le modèle le plus proche de la même famille et l'indique sur la carte.
+- « Keep mine » garde le modèle actuel ; l'option « Answer briefly » ajoute une demande de réponse concise.
 - La fenêtre de l'extension règle la qualité à conserver (90, 95 ou 98 %), le modèle utilisé,
   le mode démo et l'adresse de l'API, et montre les économies de la semaine.
 - Le tableau de bord présente les totaux, des graphiques, des équivalences et une projection.
+
+### Changer de modèle
+
+Une extension ne peut pas changer le modèle directement dans le compte ChatGPT, Claude ou Gemini
+de l'utilisateur. Dimi fait donc :
+
+| Cas | Ce que fait Dimi |
+|---|---|
+| Même fournisseur | « Switch model » ouvre le menu des modèles du site et clique le bon élément quand il le reconnaît ; sinon il laisse le menu ouvert et indique lequel choisir. |
+| Autre fournisseur supporté (ex. ChatGPT vers Gemini) | « Open in Gemini » ouvre le site dans un nouvel onglet, y place le prompt et ouvre le menu des modèles. Le prompt n'est jamais envoyé automatiquement. |
+| Autre fournisseur (Mistral, Meta, DeepSeek, Grok, Kimi) | Ouvre le site et copie le prompt : le coller (Ctrl+V) et choisir le modèle. |
+
+Il faut être connecté sur l'autre site et que le modèle soit disponible dans son offre ;
+l'historique de la conversation n'est pas transféré. Une économie n'est comptée dans le tableau
+de bord que si le changement a vraiment eu lieu.
 
 ### Installation
 
 1. Lancer l'API (ci-dessus) et la laisser ouverte.
 2. Dans Chrome, ouvrir `chrome://extensions` et activer le mode développeur.
-3. « Charger l'extension non empaquetée », puis choisir le dossier `extension/`.
+3. « Charger l'extension non empaquetée », puis choisir le dossier `extension/` (celui qui contient `manifest.json`).
 4. Ouvrir chatgpt.com, claude.ai ou gemini.google.com et saisir un prompt.
 
+Après une modification du code : recharger Dimi AI dans `chrome://extensions`, puis rafraîchir l'onglet du chat.
 Conseil : si le modèle du site est mal reconnu, le choisir dans « My model ».
 
-**Données de démonstration :** si l'API ne répond pas ou si le mode démo est activé,
-l'extension affiche des données fictives signalées « Demo data ». Elles ne sont pas des résultats.
+**Données de démonstration :** si le mode démo est activé, l'extension affiche des données
+fictives signalées « Demo data ». Elles ne sont pas des résultats. Si l'API ne répond pas,
+la carte affiche une erreur, jamais des chiffres inventés.
 
 ## API
 
@@ -88,11 +113,13 @@ l'extension affiche des données fictives signalées « Demo data ». Elles ne s
 
     {"prompt": "...", "current_model": "GPT-5 (high)", "tolerance": 0.95}
 
-Seul `prompt` est obligatoire. `task` et `length` permettent de corriger la détection.
+Seul `prompt` est obligatoire. `task` (`code`, `maths`, `raisonnement`, `redaction`, `contexte_long`)
+et `length` (`Short`, `Medium`, `Long`, `Extra Long`) permettent de corriger la détection.
 
 Réponse : `status` (`ok`, `already_optimal`, `unknown_model`, `no_score`, `no_data`), `task`,
-`task_confidence`, `ask_user_to_confirm_task`, `length`, `better_prompt`, `reference`,
-`suggestions` (0 à 3, chacune avec `savings` et `why`), `message`.
+`task_confidence`, `ask_user_to_confirm_task`, `length`, `length_used`, `better_prompt`, `reference`,
+`suggestions` (0 à 3, chacune avec `company`, `same_company`, `grade`, `savings` et `why`), `message`.
+Les gains (`energy_pct`, `carbon_pct`, `water_pct`) sont déjà en pourcentage.
 Un pourcentage négatif dans `savings` signifie une hausse.
 
 `GET /models` : modèles, tâches et longueurs. `GET /health` : état.
@@ -109,11 +136,15 @@ la plus récente (18/11/2026) : 61 modèles, 164 combinaisons modèle × longueu
 
 1. **Tâche** : TF-IDF (mots et suites de lettres) + régression logistique. Les prompts de
    1 500 mots ou plus sont classés « long contexte » par une règle.
-2. **Longueur** : règles (mots-clés, nombre de mots demandé), « Medium » par défaut.
-3. **Référence** : le modèle actuel de l'utilisateur, sinon le meilleur modèle sur la tâche.
+2. **Longueur** : règles (mots-clés, nombre de mots demandé), « Medium » par défaut. Par exemple
+   « Show the steps » donne Medium et « briefly » donne Short. Il n'y a pas de ligne
+   « Extra Long » dans la table : ces demandes utilisent les données « Long » (`length_used`).
+3. **Référence** : le modèle actuel de l'utilisateur, sinon le meilleur modèle sur la tâche
+   (l'extension demande alors à l'utilisateur de choisir son modèle).
 4. **Choix** : score >= tolérance (95 %) × score de référence, énergie inférieure, tri par
-   énergie croissante.
-5. **Note A à E** : position de l'énergie du modèle parmi les modèles comparables.
+   énergie croissante ; au moins un modèle du même fournisseur quand il en existe un.
+5. **Note A à E** : position de l'énergie du modèle parmi les modèles comparables
+   (A = 20 % les plus sobres).
 6. **Confiance** « solide » si les intervalles moyenne ± écart-type de l'énergie ne se
    chevauchent pas.
 
@@ -165,19 +196,23 @@ l'utilisateur peut corriger la tâche dans l'extension.
 - Les prompts d'entraînement et de test sont générés par IA : la précision sur de vrais
   utilisateurs est inconnue.
 - Les prompts d'entraînement sont courts (environ 7 mots), ceux du test plus longs (environ 74).
-- Certaines longueurs manquent pour des modèles ; il n'y a pas de donnée « Extra Long » à la
-  dernière date, donc ces demandes ne reçoivent pas de suggestion.
-- Les noms de modèles affichés par les sites ne correspondent pas tous au jeu de données.
+- Les résultats dépendent beaucoup de la longueur de réponse : un modèle peut être plus sobre
+  pour des réponses courtes seulement. Certaines longueurs ou tâches manquent pour des modèles.
+- Les données s'arrêtent à certaines versions (GPT-5, Claude 4.5, Gemini 2.5) : les modèles
+  plus récents affichés par les sites sont approchés par le plus proche.
 - Les gains dépendent du modèle de référence. Si l'utilisateur emploie déjà un modèle
   sobre, ils sont plus faibles ou nuls.
 - Le gain ne compte pas l'effet du prompt concis.
-- L'extension dépend de la structure des sites, qui change souvent.
+- L'extension (lecture du modèle, changement de modèle) dépend de la structure des sites,
+  qui change souvent.
 - L'API tourne en local : il n'y a pas de service hébergé.
 
 ## Confidentialité
 
 Le prompt est envoyé à l'API locale (`127.0.0.1`). Le moteur ne l'enregistre pas, et
-l'historique de l'extension ne conserve pas son texte.
+l'historique de l'extension ne conserve pas son texte. Lors d'un changement de fournisseur,
+le prompt est seulement copié dans le presse-papiers et gardé quelques minutes dans la mémoire
+du navigateur pour être placé dans le nouvel onglet.
 
 ## Données externes et usage de l'IA
 
@@ -185,10 +220,11 @@ l'historique de l'extension ne conserve pas son texte.
 |---|---|
 | `data/prompts_train.csv` | 200 prompts courts, générés avec un assistant IA (Claude) |
 | `data/prompts_test.csv` | 90 prompts générés par IA |
-| Code du moteur | écrit avec l'assistant Claude |
+| Code du moteur et de l'extension | écrit avec l'assistant Claude, relu et testé par l'équipe |
 | Relecture de l'extension et ce README | avec l'assistant Claude |
-| Équivalences de l'extension | charge de téléphone 15 Wh, ampoule 10 W pendant 1 h, voiture 120 g CO₂/km, verre 250 mL |
+| Équivalences de l'extension | charge de téléphone 15 Wh, ampoule 10 W pendant 1 h, voiture 120 g CO₂/km, verre 250 mL (valeurs externes, pas du jeu MindShift) |
 | Projection de l'extension | hypothèse : 1 000 000 d'utilisateurs × 15 prompts par jour |
+| « Load sample data » (tableau de bord) | historique fictif, pour la démonstration |
 | Bibliothèques | pandas, scikit-learn, FastAPI, uvicorn, joblib, pytest, Chart.js (MIT), police Poppins (OFL 1.1) |
 
 ## Pistes d'amélioration

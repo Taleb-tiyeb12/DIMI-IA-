@@ -1,8 +1,9 @@
-"""Tests avec une petite table FICTIVE : ils ne dépendent pas du CSV."""
+"""Tests avec une petite table FICTIVE, plus quelques tests de couverture sur le vrai CSV."""
 import pandas as pd
 import pytest
 from ecoengine import rules
-from ecoengine.recommend import recommend
+from ecoengine.config import LENGTHS, LENGTH_FALLBACK
+from ecoengine.recommend import load_table, recommend
 
 
 def row(model, company, energy, code):
@@ -29,6 +30,28 @@ def test_without_current_model_reference_is_best():
 def test_already_optimal_and_unknown():
     assert recommend("x", current_model="Petit", **ARGS)["status"] == "already_optimal"
     assert recommend("x", current_model="Inconnu", **ARGS)["status"] == "unknown_model"
+
+
+def test_extra_long_falls_back_to_long():
+    long_table = TABLE.assign(length="Long")
+    r = recommend("x", current_model="Gros", task="code", length="Extra Long", table=long_table)
+    assert r["status"] == "ok" and r["suggestions"]
+    assert r["length"] == "Extra Long" and r["length_used"] == "Long"
+    assert recommend("x", current_model="Gros", **ARGS)["length_used"] == "Medium"
+
+
+@pytest.mark.parametrize("length", LENGTHS)
+def test_every_length_has_rows_in_real_table(length):
+    real = load_table()
+    used = length if (real["length"] == length).any() else LENGTH_FALLBACK.get(length)
+    assert used is not None and (real["length"] == used).any(), f"no rows for {length}"
+
+
+def test_comprehensive_report_gets_suggestions():
+    r = recommend("Write a comprehensive report on climate policy", current_model="GPT-5 (high)")
+    assert r["length"] == "Extra Long" and r["length_used"] == "Long"
+    assert r["status"] in ("ok", "already_optimal") and r["status"] != "no_data"
+    assert r["suggestions"] or r["status"] == "already_optimal"
 
 
 def test_empty_prompt_rejected():

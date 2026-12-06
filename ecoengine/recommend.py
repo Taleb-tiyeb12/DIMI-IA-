@@ -1,7 +1,7 @@
 """Le cœur : à partir d'un prompt, proposer des modèles plus sobres de qualité suffisante."""
 import pandas as pd
 from . import classifier, rules
-from .config import TABLE, TASKS, LENGTHS
+from .config import TABLE, TASKS, LENGTHS, LENGTH_FALLBACK
 
 LOW_CONFIDENCE = 0.40
 
@@ -77,6 +77,7 @@ def recommend(prompt, current_model=None, tolerance=0.95, task=None, length=None
         "task_confidence": None if confidence is None else round(confidence, 2),
         "ask_user_to_confirm_task": confidence is not None and confidence < LOW_CONFIDENCE,
         "length": length,
+        "length_used": length,
         "better_prompt": rules.better_prompt(prompt, task, length),
         "reference": None,
         "suggestions": [],
@@ -85,6 +86,9 @@ def recommend(prompt, current_model=None, tolerance=0.95, task=None, length=None
 
     table = load_table() if table is None else table
     at_length = table[table["length"] == length]
+    if at_length.empty and length in LENGTH_FALLBACK:
+        result["length_used"] = LENGTH_FALLBACK[length]
+        at_length = table[table["length"] == result["length_used"]]
     rows = at_length.dropna(subset=[task])
     if rows.empty:
         result.update(status="no_data", message="Pas de données pour cette tâche et cette longueur.")

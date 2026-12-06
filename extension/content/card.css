@@ -222,6 +222,7 @@ button, select { font: inherit; color: inherit; }
 }
 .more-row:hover { border-color: var(--dimi-brand-green); background: var(--dimi-surface-tint); }
 .more-name { flex: 1; color: var(--dimi-text-ink); font-weight: 600; }
+.more-na { display: block; color: var(--dimi-text-muted); font-weight: 400; font-size: 11px; }
 .more-pct { color: var(--dimi-brand-green); font-weight: 600; }
 .more-pct.is-up { color: var(--dimi-danger); }
 
@@ -255,6 +256,7 @@ button, select { font: inherit; color: inherit; }
 .actions { display: flex; gap: 8px; }
 .switch-note { margin: 8px 0 0; }
 .detected-note { margin: 0 0 8px; }
+.length-row { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .btn {
   flex: 1;
   height: 42px;

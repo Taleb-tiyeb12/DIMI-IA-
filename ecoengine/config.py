@@ -6,6 +6,8 @@ TABLE = DATA / "models_table.csv"
 MODEL = DATA / "task_classifier.joblib"
 
 LENGTHS = ["Short", "Medium", "Long", "Extra Long"]
+# longueur utilisée quand la table n'a aucune ligne pour la longueur détectée
+LENGTH_FALLBACK = {"Extra Long": "Long"}
 
 # tâche -> colonne de benchmark du CSV
 TASKS = {

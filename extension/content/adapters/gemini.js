@@ -4,7 +4,8 @@
   var NS = window.DimiAdapters;
   if (!NS || !NS.make) return;
 
-  // "2.5 Flash" -> "Gemini 2.5 Flash", "Fast" -> "Gemini Flash", "Thinking" / "Pro" -> "Gemini Pro".
+  // Display label: "2.5 Flash" -> "Gemini 2.5 Flash", "Fast" -> "Gemini Flash", "Thinking" -> "Gemini Thinking".
+  // The dataset row comes from the table in shared/sites.js ("Thinking" and "Pro" are kept apart there).
   function cleanModel(label) {
     var s = String(label || "")
       .replace(/(arrow_drop_down|keyboard_arrow_down|expand_more)/g, " ").replace(/\bcheck\b/g, "") // material icon ligatures
@@ -14,7 +15,8 @@
     if (v) return "Gemini " + v[1].replace(/\s+/g, " ").trim();
     if (/^gemini\b/i.test(s) && /\d|flash|pro/i.test(s)) return s;
     if (/\bfast\b|\bflash\b/i.test(s)) return "Gemini Flash";
-    if (/thinking|\bpro\b/i.test(s)) return "Gemini Pro";
+    if (/thinking/i.test(s)) return "Gemini Thinking";
+    if (/\bpro\b/i.test(s)) return "Gemini Pro";
     return "";
   }
 

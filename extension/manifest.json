@@ -11,7 +11,7 @@
   "content_scripts": [
     {
       "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*", "https://claude.ai/*", "https://gemini.google.com/*"],
-      "js": ["shared/eco.js", "content/adapters/base.js", "content/adapters/chatgpt.js", "content/adapters/claude.js", "content/adapters/gemini.js", "content/main.js"],
+      "js": ["shared/eco.js", "shared/sites.js", "content/adapters/base.js", "content/adapters/chatgpt.js", "content/adapters/claude.js", "content/adapters/gemini.js", "content/main.js"],
       "run_at": "document_idle"
     }
   ],
